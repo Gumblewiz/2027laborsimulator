@@ -1,0 +1,59 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://ui/order_card.gd" id="1"]
+
+[node name="OrderCard" type="Button"]
+custom_minimum_size = Vector2(0, 60)
+size_flags_horizontal = 3
+theme_type_variation = &"CardButton"
+toggle_mode = true
+script = ExtResource("1")
+focus_mode = 3
+
+[node name="Margin" type="MarginContainer" parent="."]
+unique_name_in_owner = true
+mouse_filter = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 6
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Row" type="HBoxContainer" parent="Margin"]
+mouse_filter = 2
+theme_override_constants/separation = 9
+
+[node name="Picture" type="TextureRect" parent="Margin/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(48, 48)
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Text" type="VBoxContainer" parent="Margin/Row"]
+size_flags_horizontal = 3
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_constants/separation = 3
+
+[node name="Title" type="Label" parent="Margin/Row/Text"]
+unique_name_in_owner = true
+theme_type_variation = &"CardName"
+autowrap_mode = 3
+max_lines_visible = 2
+
+[node name="Bar" type="ProgressBar" parent="Margin/Row/Text"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 8)
+mouse_filter = 2
+max_value = 1.0
+step = 0.001
+show_percentage = false
+
+[node name="Note" type="Label" parent="Margin/Row/Text"]
+unique_name_in_owner = true
+theme_type_variation = &"CardNote"
+autowrap_mode = 3
+

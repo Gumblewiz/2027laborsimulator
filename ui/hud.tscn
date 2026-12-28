@@ -1,0 +1,282 @@
+[gd_scene load_steps=12 format=3]
+
+[ext_resource type="Script" path="res://ui/hud.gd" id="1"]
+[ext_resource type="Theme" path="res://ui/theme.tres" id="2"]
+[ext_resource type="PackedScene" path="res://ui/order_panel.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://ui/drawer.tscn" id="4"]
+[ext_resource type="Script" path="res://ui/toolbar.gd" id="5"]
+[ext_resource type="PackedScene" path="res://ui/tool_button.tscn" id="6"]
+[ext_resource type="Texture2D" path="res://art/ui/hazard.png" id="7"]
+[ext_resource type="Texture2D" path="res://art/icons/move.png" id="i_move"]
+[ext_resource type="Texture2D" path="res://art/icons/remove.png" id="i_remove"]
+[ext_resource type="Texture2D" path="res://art/icons/turn.png" id="i_turn"]
+[ext_resource type="Texture2D" path="res://art/icons/undo.png" id="i_undo"]
+
+[node name="Hud" type="CanvasLayer"]
+layer = 2
+script = ExtResource("1")
+
+[node name="Root" type="Control" parent="."]
+unique_name_in_owner = true
+layout_mode = 3
+mouse_filter = 2
+theme = ExtResource("2")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="OrderPanel" parent="Root" instance=ExtResource("3")]
+unique_name_in_owner = true
+layout_mode = 0
+
+[node name="Dock" type="VBoxContainer" parent="Root"]
+unique_name_in_owner = true
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 8.0
+offset_right = -8.0
+offset_bottom = -14.0
+grow_vertical = 0
+mouse_filter = 2
+theme_override_constants/separation = 12
+
+[node name="ViewButtons" type="HBoxContainer" parent="Root/Dock"]
+unique_name_in_owner = true
+size_flags_horizontal = 8
+mouse_filter = 2
+
+[node name="ZoomOut" type="Button" parent="Root/Dock/ViewButtons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(52, 52)
+text = "−"
+focus_mode = 3
+
+[node name="ZoomIn" type="Button" parent="Root/Dock/ViewButtons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(52, 52)
+text = "+"
+focus_mode = 3
+
+[node name="GoHome" type="Button" parent="Root/Dock/ViewButtons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(52, 52)
+text = "Ship"
+focus_mode = 3
+
+[node name="Selection" type="PanelContainer" parent="Root/Dock" groups=["panels"]]
+unique_name_in_owner = true
+size_flags_horizontal = 4
+theme_type_variation = &"SnugPanel"
+
+[node name="Row" type="HBoxContainer" parent="Root/Dock/Selection"]
+
+[node name="Tip" type="PanelContainer" parent="Root/Dock"]
+unique_name_in_owner = true
+size_flags_horizontal = 4
+mouse_filter = 2
+theme_type_variation = &"SnugPanel"
+
+[node name="Text" type="Label" parent="Root/Dock/Tip"]
+theme_override_font_sizes/font_size = 15
+horizontal_alignment = 1
+
+[node name="Toolbar" type="PanelContainer" parent="Root/Dock" groups=["panels"]]
+unique_name_in_owner = true
+size_flags_horizontal = 4
+theme_type_variation = &"TrayPanel"
+script = ExtResource("5")
+
+[node name="Box" type="BoxContainer" parent="Root/Dock/Toolbar"]
+unique_name_in_owner = true
+
+[node name="Scroll" type="ScrollContainer" parent="Root/Dock/Toolbar/Box"]
+unique_name_in_owner = true
+vertical_scroll_mode = 0
+size_flags_horizontal = 4
+
+[node name="Machines" type="HBoxContainer" parent="Root/Dock/Toolbar/Box/Scroll"]
+unique_name_in_owner = true
+theme_override_constants/separation = 5
+
+[node name="Divider" type="ColorRect" parent="Root/Dock/Toolbar/Box"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(2, 0)
+color = Color(0.2471, 0.2549, 0.2353, 1)
+
+[node name="Actions" type="HBoxContainer" parent="Root/Dock/Toolbar/Box"]
+unique_name_in_owner = true
+size_flags_horizontal = 4
+theme_override_constants/separation = 5
+
+[node name="Move" parent="Root/Dock/Toolbar/Box/Actions" instance=ExtResource("6")]
+unique_name_in_owner = true
+tooltip_text = "Move the view (Esc)"
+title = "Move"
+note = ""
+icon_texture = ExtResource("i_move")
+
+[node name="Remove" parent="Root/Dock/Toolbar/Box/Actions" instance=ExtResource("6")]
+unique_name_in_owner = true
+tooltip_text = "Remove (X)"
+title = "Remove"
+note = "refunds"
+icon_texture = ExtResource("i_remove")
+
+[node name="Turn" parent="Root/Dock/Toolbar/Box/Actions" instance=ExtResource("6")]
+unique_name_in_owner = true
+tooltip_text = "Turn (R)"
+title = "Turn"
+note = ""
+icon_texture = ExtResource("i_turn")
+
+[node name="Undo" parent="Root/Dock/Toolbar/Box/Actions" instance=ExtResource("6")]
+unique_name_in_owner = true
+tooltip_text = "Undo (Ctrl+Z)"
+title = "Undo"
+note = ""
+icon_texture = ExtResource("i_undo")
+
+[node name="Drawer" parent="Root" instance=ExtResource("4")]
+unique_name_in_owner = true
+layout_mode = 0
+
+[node name="TopBar" type="PanelContainer" parent="Root" groups=["panels"]]
+unique_name_in_owner = true
+anchors_preset = 10
+anchor_right = 1.0
+theme_type_variation = &"TopBar"
+
+[node name="Column" type="VBoxContainer" parent="Root/TopBar"]
+theme_override_constants/separation = 0
+
+[node name="Margin" type="MarginContainer" parent="Root/TopBar/Column"]
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 8
+
+[node name="Rows" type="VBoxContainer" parent="Root/TopBar/Column/Margin"]
+
+[node name="Row" type="HBoxContainer" parent="Root/TopBar/Column/Margin/Rows"]
+unique_name_in_owner = true
+
+[node name="Brand" type="Label" parent="Root/TopBar/Column/Margin/Rows/Row"]
+unique_name_in_owner = true
+theme_type_variation = &"Brand"
+text = "Tribute factory"
+
+[node name="Credits" type="Label" parent="Root/TopBar/Column/Margin/Rows/Row"]
+unique_name_in_owner = true
+theme_type_variation = &"Money"
+
+[node name="Rate" type="Label" parent="Root/TopBar/Column/Margin/Rows/Row"]
+unique_name_in_owner = true
+size_flags_horizontal = 3
+theme_type_variation = &"Soft"
+clip_text = true
+
+[node name="OrdersSwitch" type="Button" parent="Root/TopBar/Column/Margin/Rows/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(44, 44)
+theme_type_variation = &"SwitchButton"
+toggle_mode = true
+text = "Orders"
+tooltip_text = "Show or hide orders"
+focus_mode = 3
+
+[node name="ToolsSwitch" type="Button" parent="Root/TopBar/Column/Margin/Rows/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(44, 44)
+theme_type_variation = &"SwitchButton"
+toggle_mode = true
+text = "Tools"
+tooltip_text = "Show or hide tools"
+focus_mode = 3
+
+[node name="MenuSwitch" type="Button" parent="Root/TopBar/Column/Margin/Rows/Row"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(44, 44)
+theme_type_variation = &"SwitchButton"
+toggle_mode = true
+text = "Menu"
+tooltip_text = "Show or hide the menu"
+focus_mode = 3
+
+[node name="Tabs" type="HBoxContainer" parent="Root/TopBar/Column/Margin/Rows/Row"]
+unique_name_in_owner = true
+
+[node name="Upgrades" type="Button" parent="Root/TopBar/Column/Margin/Rows/Row/Tabs"]
+custom_minimum_size = Vector2(44, 44)
+theme_type_variation = &"TabButton"
+toggle_mode = true
+text = "Upgrades"
+focus_mode = 3
+
+[node name="Favor" type="Button" parent="Root/TopBar/Column/Margin/Rows/Row/Tabs"]
+custom_minimum_size = Vector2(44, 44)
+theme_type_variation = &"TabButton"
+toggle_mode = true
+text = "Favor"
+focus_mode = 3
+
+[node name="Planets" type="Button" parent="Root/TopBar/Column/Margin/Rows/Row/Tabs"]
+custom_minimum_size = Vector2(44, 44)
+theme_type_variation = &"TabButton"
+toggle_mode = true
+text = "Planets"
+focus_mode = 3
+
+[node name="Glory" type="Button" parent="Root/TopBar/Column/Margin/Rows/Row/Tabs"]
+custom_minimum_size = Vector2(44, 44)
+theme_type_variation = &"TabButton"
+toggle_mode = true
+text = "Glory"
+focus_mode = 3
+
+[node name="Help" type="Button" parent="Root/TopBar/Column/Margin/Rows/Row/Tabs"]
+custom_minimum_size = Vector2(44, 44)
+theme_type_variation = &"TabButton"
+toggle_mode = true
+text = "Help"
+focus_mode = 3
+
+[node name="Coupon" type="Button" parent="Root/TopBar/Column/Margin/Rows/Row/Tabs"]
+custom_minimum_size = Vector2(44, 44)
+theme_type_variation = &"RedButton"
+toggle_mode = true
+text = "Coupon"
+focus_mode = 3
+
+[node name="NarrowTabs" type="HFlowContainer" parent="Root/TopBar/Column/Margin/Rows"]
+unique_name_in_owner = true
+visible = false
+
+[node name="Hazard" type="TextureRect" parent="Root/TopBar/Column"]
+custom_minimum_size = Vector2(0, 6)
+texture = ExtResource("7")
+expand_mode = 1
+stretch_mode = 1
+
+[node name="Toast" type="PanelContainer" parent="Root" groups=["panels"]]
+unique_name_in_owner = true
+visible = false
+theme_type_variation = &"Notice"
+
+[node name="Column" type="VBoxContainer" parent="Root/Toast"]
+mouse_filter = 2
+theme_override_constants/separation = 2
+
+[node name="Title" type="Label" parent="Root/Toast/Column"]
+unique_name_in_owner = true
+theme_type_variation = &"NoticeTitle"
+horizontal_alignment = 1
+autowrap_mode = 3
+
+[node name="Text" type="Label" parent="Root/Toast/Column"]
+unique_name_in_owner = true
+theme_type_variation = &"NoticeText"
+horizontal_alignment = 1
+autowrap_mode = 3
+

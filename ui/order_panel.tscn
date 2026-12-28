@@ -1,0 +1,105 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://ui/order_panel.gd" id="1"]
+[ext_resource type="Script" path="res://ui/fit_scroll.gd" id="2"]
+
+[node name="OrderPanel" type="PanelContainer" groups=["panels"]]
+script = ExtResource("1")
+
+[node name="Scroll" type="ScrollContainer" parent="."]
+unique_name_in_owner = true
+horizontal_scroll_mode = 0
+script = ExtResource("2")
+
+[node name="Column" type="VBoxContainer" parent="Scroll"]
+size_flags_horizontal = 3
+
+[node name="Speaker" type="HBoxContainer" parent="Scroll/Column"]
+unique_name_in_owner = true
+theme_override_constants/separation = 10
+
+[node name="Screen" type="PanelContainer" parent="Scroll/Column/Speaker"]
+size_flags_vertical = 4
+theme_type_variation = &"Screen"
+
+[node name="Portrait" type="TextureRect" parent="Scroll/Column/Speaker/Screen"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(62, 62)
+mouse_filter = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Words" type="VBoxContainer" parent="Scroll/Column/Speaker"]
+size_flags_horizontal = 3
+size_flags_vertical = 4
+theme_override_constants/separation = 2
+
+[node name="Overlord" type="Label" parent="Scroll/Column/Speaker/Words"]
+unique_name_in_owner = true
+theme_type_variation = &"Name"
+
+[node name="Quip" type="Label" parent="Scroll/Column/Speaker/Words"]
+unique_name_in_owner = true
+theme_type_variation = &"Soft"
+autowrap_mode = 3
+
+[node name="Fold" type="Button" parent="Scroll/Column/Speaker"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(44, 44)
+size_flags_vertical = 4
+tooltip_text = "Shrink or expand the orders"
+focus_mode = 3
+
+[node name="Cards" type="VBoxContainer" parent="Scroll/Column"]
+unique_name_in_owner = true
+theme_override_constants/separation = 6
+
+[node name="Details" type="VBoxContainer" parent="Scroll/Column"]
+unique_name_in_owner = true
+
+[node name="Progress" type="HBoxContainer" parent="Scroll/Column/Details"]
+theme_override_constants/separation = 4
+
+[node name="Pips" type="HBoxContainer" parent="Scroll/Column/Details/Progress"]
+unique_name_in_owner = true
+theme_override_constants/separation = 4
+
+[node name="Clearance" type="Label" parent="Scroll/Column/Details/Progress"]
+unique_name_in_owner = true
+theme_type_variation = &"Soft"
+
+[node name="Need" type="Button" parent="Scroll/Column/Details"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(44, 44)
+theme_type_variation = &"GoButton"
+text_overrun_behavior = 3
+focus_mode = 3
+
+[node name="Fee" type="Button" parent="Scroll/Column/Details"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(44, 44)
+theme_type_variation = &"RedButton"
+autowrap_mode = 3
+focus_mode = 3
+
+[node name="Buttons" type="HBoxContainer" parent="Scroll/Column/Details"]
+
+[node name="HowTo" type="Button" parent="Scroll/Column/Details/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(44, 44)
+size_flags_horizontal = 3
+text = "How to make it"
+focus_mode = 3
+
+[node name="Swap" type="Button" parent="Scroll/Column/Details/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(44, 44)
+text = "Swap order"
+tooltip_text = "Trade the selected order for another. Its progress is lost."
+focus_mode = 3
+
+[node name="Recipe" type="VBoxContainer" parent="Scroll/Column/Details"]
+unique_name_in_owner = true
+visible = false
+theme_override_constants/separation = 0
+

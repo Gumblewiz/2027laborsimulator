@@ -1,0 +1,89 @@
+[gd_scene load_steps=14 format=3]
+
+[ext_resource type="Script" path="res://view/world.gd" id="1"]
+[ext_resource type="Script" path="res://view/ground.gd" id="2"]
+[ext_resource type="Script" path="res://view/deposits.gd" id="3"]
+[ext_resource type="Script" path="res://view/belts.gd" id="4"]
+[ext_resource type="Script" path="res://view/rocks.gd" id="5"]
+[ext_resource type="Script" path="res://view/machines.gd" id="6"]
+[ext_resource type="Script" path="res://view/ship.gd" id="7"]
+[ext_resource type="Script" path="res://view/ash.gd" id="8"]
+[ext_resource type="Script" path="res://view/markers.gd" id="9"]
+[ext_resource type="PackedScene" path="res://ui/hud.tscn" id="10"]
+
+[sub_resource type="Gradient" id="g"]
+offsets = PackedFloat32Array(0.283, 1)
+colors = PackedColorArray(0.0706, 0.0627, 0.0549, 0.06, 0.0392, 0.0353, 0.0314, 0.68)
+
+[sub_resource type="GradientTexture2D" id="vignette"]
+gradient = SubResource("g")
+width = 128
+height = 128
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1.0084, 1.0084)
+
+[sub_resource type="ViewportTexture" id="ground"]
+viewport_path = NodePath("GroundPaint")
+
+[node name="Main" type="Node2D"]
+
+[node name="GroundPaint" type="SubViewport" parent="."]
+disable_3d = true
+size = Vector2i(2460, 2460)
+render_target_update_mode = 1
+
+[node name="Painter" type="Node2D" parent="GroundPaint"]
+script = ExtResource("2")
+
+[node name="World" type="Node2D" parent="."]
+unique_name_in_owner = true
+texture_filter = 4
+script = ExtResource("1")
+
+[node name="Ground" type="Sprite2D" parent="World"]
+texture_filter = 2
+position = Vector2(-3, -3)
+scale = Vector2(0.05, 0.05)
+texture = SubResource("ground")
+centered = false
+
+[node name="Deposits" type="Node2D" parent="World"]
+script = ExtResource("3")
+
+[node name="Belts" type="Node2D" parent="World"]
+script = ExtResource("4")
+
+[node name="Rocks" type="Node2D" parent="World"]
+script = ExtResource("5")
+
+[node name="Machines" type="Node2D" parent="World"]
+script = ExtResource("6")
+
+[node name="Ship" type="Node2D" parent="World"]
+script = ExtResource("7")
+
+[node name="Mood" type="CanvasLayer" parent="."]
+
+[node name="Vignette" type="TextureRect" parent="Mood"]
+mouse_filter = 2
+texture = SubResource("vignette")
+expand_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Ash" type="Control" parent="Mood"]
+mouse_filter = 2
+script = ExtResource("8")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="Markers" type="Node2D" parent="Mood"]
+unique_name_in_owner = true
+texture_filter = 4
+script = ExtResource("9")
+
+[node name="Hud" parent="." instance=ExtResource("10")]
+
