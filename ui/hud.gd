@@ -210,7 +210,8 @@ func _speed_text(type: int) -> String:
 			return " Digs %s a second, so %d fill a belt." % [_rate(dig), ceili(belt / dig - 0.01)]
 	if Data.MACHINES[type].time == 0.0:
 		return ""
-	return " Makes %s a second." % _rate(f.machine_speed / Data.MACHINES[type].time)
+	var text := " Up to %d layers for now." % f.max_layers if type == Data.STACKER else ""
+	return text + " Makes %s a second." % _rate(f.machine_speeds[type] / Data.MACHINES[type].time)
 
 
 ## What to do next, in one line.

@@ -31,7 +31,7 @@ func rebuild() -> void:
 		b.tool = type
 		b.title = Data.MACHINES[type].name
 		b.icon_texture = Art.machine(type)
-		b.tooltip_text = "%s (%s)" % [b.title, str((i + 1) % 10) if i < 10 else "L" if type == Data.LIFT else "E"]
+		b.tooltip_text = "%s (%s)" % [b.title, str((i + 1) % 10) if i < 10 else Data.TOOL_KEYS[type]]
 		b.pressed.connect(func() -> void: world.toggle_tool(type))
 		%Machines.add_child(b)
 		i += 1

@@ -18,9 +18,10 @@ var time := 0.0
 
 # Set by Game whenever upgrades or the planet change.
 var belt_speed := 2.0
-var machine_speed := 1.0
+var machine_speeds: Array[float] = []  ## One for each type in Data.MACHINES.
 var dig_speed := 1.0
 var dye_speed := 1.0
+var max_layers := 1                  ## How high the stacker may go.
 var licences := {}
 
 var _dirty := true
@@ -29,6 +30,8 @@ var _dirty := true
 func _init(planet_map: PlanetMap) -> void:
 	map = planet_map
 	grid.resize(N * N)
+	machine_speeds.resize(Data.MACHINES.size())
+	machine_speeds.fill(1.0)
 
 
 ## Machines point at each other, so let go of them when the floor is thrown away.
@@ -213,6 +216,12 @@ func _slot(m: Machine, x: int, y: int, code: String, dir: int) -> int:
 			if Shapes.fuse(pair[i], pair[1 - i]) == "":
 				m.clash = true
 				return -1
+	if m.type == Data.STACKER:  # Refuse what would make the stack too tall.
+		var others: Array = m.slots[1 - i]
+		var partner := Shapes.layers(others[slot.size()]).size() if others.size() > slot.size() else 1
+		if Shapes.layers(code).size() + partner > max_layers:
+			m.clash = true
+			return -1
 	return i
 
 
@@ -402,6 +411,7 @@ func _start_work(m: Machine) -> Variant:
 		Data.ROTATOR: return [[Shapes.turn(a.pop_front()), m.outputs[0]]]
 		Data.PAINTER: return [[Shapes.paint(a.pop_front(), b.pop_front()[1]), m.outputs[0]]]
 		Data.FUSER: return [[Shapes.fuse(a.pop_front(), b.pop_front()), m.outputs[0]]]
+		Data.STACKER: return [[Shapes.stack(a.pop_front(), b.pop_front()), m.outputs[0]]]
 		Data.MIXER: return [["*" + Data.MIXES[a.pop_front()[1] + b.pop_front()[1]], m.outputs[0]]]
 		Data.CUTTER:
 			var halves := Shapes.cut(a.pop_front())
@@ -423,7 +433,7 @@ func _run_machine(m: Machine, dt: float) -> void:
 				m.is_working = true
 				m.countdown = Data.MACHINES[m.type].time + minf(0, maxf(m.countdown, -0.2))
 		if m.is_working:
-			var speed := machine_speed
+			var speed := machine_speeds[m.type]
 			if m.type == Data.EXTRACTOR:
 				speed = dig_speed
 				if Shapes.is_dye(map.deposits[m.y * N + m.x]):

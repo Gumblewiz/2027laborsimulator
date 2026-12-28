@@ -83,8 +83,8 @@ func _danger(text: String, sure: String, style: String, action: Callable) -> But
 
 
 ## Rows for upgrades and perks, which work the same way.
-func _levels(list: Dictionary, levels: Dictionary, price: Callable, can: Callable, buy: Callable) -> void:
-	for k: String in list:
+func _levels(list: Dictionary, keys: Array, levels: Dictionary, price: Callable, can: Callable, buy: Callable) -> void:
+	for k: String in keys:
 		var title := Ui.label("", "Bold")
 		var b := Ui.button("", "GoButton", func() -> void:
 			buy.call(k)
@@ -100,8 +100,8 @@ func _levels(list: Dictionary, levels: Dictionary, price: Callable, can: Callabl
 # --- Tabs --------------------------------------------------------------------
 
 func _upgrades() -> void:
-	_text("Bought with credits. They work on every planet and last until you start a new tour.")
-	_levels(Data.UPGRADES, Game.upgrades, Game.upgrade_price, Game.can_buy_upgrade, Game.buy_upgrade)
+	_text("Bought with credits. They work on every planet and last until you start a new tour. New machines bring their own upgrades.")
+	_levels(Data.UPGRADES, Data.UPGRADES.keys().filter(Game.upgrade_shown), Game.upgrades, Game.upgrade_price, Game.can_buy_upgrade, Game.buy_upgrade)
 
 
 func _licence_picture(key: String) -> Texture2D:
@@ -155,7 +155,7 @@ func _licence_row(k: String) -> void:
 	if owned:
 		note = "Licensed. "
 	elif not Game.licence_unlocked(k):
-		note = "Needs the %s first. " % Data.licence_short_name(info.needs).split(" and")[0]
+		note = Game.licence_lock(k) + " "
 	note = (note + _found_on(k)).strip_edges()
 	var words: Array[Control] = [Ui.label(info.name, "Bold")]
 	if note:
@@ -189,7 +189,7 @@ func _planets() -> void:
 			var charted := Game.charted.has(id)
 			go.text = "Here" if here else "Travel" if charted else "%d favor" % p.cost
 			go.disabled = here or not (charted or Game.can_chart(id))
-			state.text = _planet_state(id))
+			state.text = (Game.planet_unlocks(id) + " " + _planet_state(id)).strip_edges())
 
 
 func _planet_state(id: int) -> String:
@@ -209,7 +209,7 @@ func _glory() -> void:
 	var total := _text("", "Huge")
 	_live.append(func() -> void: total.text = Data.short_number(Game.glory))
 	_text("Glory buys permanent perks. Earn it by finishing all 20 orders on a planet, from every order after that, and by starting a new tour.")
-	_levels(Data.PERKS, Game.perks, Game.perk_price, Game.can_buy_perk, Game.buy_perk)
+	_levels(Data.PERKS, Data.PERKS.keys(), Game.perks, Game.perk_price, Game.can_buy_perk, Game.buy_perk)
 	_text("Start a new tour", "Heading")
 	var offer := _text("")
 	var b := _danger("Start a new tour", "Yes, abandon every colony", "", Game.new_tour)
@@ -246,7 +246,7 @@ func _coupon() -> void:
 
 const HOW_TO := [
 	"Dig shapes, change them, and belt them into the ship. Anything pays; filling an order adds a bonus and favor. Three orders are open at once and a delivery counts toward any that match. Some ask for things that are one licence away. An overlord who gets a shape you have already delivered on order pays less favor each time, and stops asking once it would pay none, so new shapes are worth chasing. If you run out of shapes to make and cannot afford a licence, the council sells you the missing favor for credits, at four times the price each time. Spend favor on licences for new shapes, dyes and machines, and to chart new planets. Every 4 orders on a planet raise your clearance, which brings 3 favor and harder orders.",
-	"You start with one small square of land. Tap any neighbouring square to see what ore it holds and buy it with credits. Land is very expensive and each square costs far more than the last, so most of the game is fitting each order into the room you have. Removing machines refunds them in full, so tear lines down and rebuild freely. Overlords only ask for shapes that should fit your land. Shapes are made of four quarters. The cutter splits them into left and right, the rotator turns them clockwise, and the fuser joins pieces side by side, so with all three you can build any pattern. Machines cover several tiles, each with its own outline, and the pointer holds the tile where the first input goes. On machines, pale notches are inputs, teal notches take dye, yellow arrows are outputs. A green lamp means working, a red lamp means the output is blocked, or that the two pieces at a fuser overlap.",
+	"You start with one small square of land. Tap any neighbouring square to see what ore it holds and buy it with credits. Land is very expensive and each square costs far more than the last, so most of the game is fitting each order into the room you have. Removing machines refunds them in full, so tear lines down and rebuild freely. Overlords only ask for shapes that should fit your land. Shapes are made of four quarters. The cutter splits them into left and right, the rotator turns them clockwise, and the fuser joins pieces side by side, so with all three you can build any pattern. The painter licence goes on sale once you unlock a second planet. The third planet brings the stacker, which puts one shape on top of another, two layers high at first, then three on the fourth planet and four on the fifth. Machines cover several tiles, each with its own outline, and the pointer holds the tile where the first input goes. On machines, pale notches are inputs, teal notches take dye, yellow arrows are outputs. A green lamp means working, a red lamp means the output is blocked, or that the pieces at a fuser overlap, or that a stack would be too tall.",
 	"Each belt tile holds two shapes and no more. When a belt is full it backs up and everything feeding it waits, so run several lines into the ship, use all four of its sides, remember that a crossing passes only one shape at a time, and send finished shapes instead of raw ones.",
 	"Rivers take belts on pontoons, ice takes belts but not machines, and loose rock can be cleared with Remove. Lava, chasms and tall rock need a way round, or a pair of cable lifts.",
 ]
@@ -259,7 +259,7 @@ const TOUCH_KEYS := [
 	["Move", "Put the tool away: drag to look around, tap a machine to turn, copy or remove it"],
 ]
 const MOUSE_KEYS := [
-	["1 to 0", "Pick a machine"], ["Drag", "Lay belts, or move the view when no tool is held"], ["R", "Turn"],
+	["1 to 0", "Pick a machine"], ["E, L, K", "Evolver, cable lift, stacker"], ["Drag", "Lay belts, or move the view when no tool is held"], ["R", "Turn"],
 	["Q", "Copy the machine under the pointer"], ["X, right-drag", "Remove, with a full refund"], ["Ctrl+Z", "Undo"],
 	["Wheel, pinch", "Zoom"], ["WASD", "Move the view"], ["H", "Hide or show everything"],
 ]

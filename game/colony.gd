@@ -24,7 +24,8 @@ func pack() -> Dictionary:
 	}
 
 
-static func unpack(d: Dictionary) -> Colony:
+## most_layers is how high you can stack.
+static func unpack(d: Dictionary, most_layers: int) -> Colony:
 	var c := Colony.new()
 	c.base = d.get("base", "C")
 	c.orders_filled = int(d.get("ord", 0))
@@ -33,8 +34,8 @@ static func unpack(d: Dictionary) -> Colony:
 	c.cleared = _ints(d.get("clr"), [])
 	c.old_land = _ints(d.get("keep"), c.owned.duplicate())
 	if d.get("rate") is Dictionary:
-		for code: String in d.rate:  # Older saves may hold stacked shapes.
-			if Shapes.layers(code).size() <= Data.MAX_LAYERS:
+		for code: String in d.rate:  # Older saves may hold stacks from before the stacker.
+			if Shapes.layers(code).size() <= most_layers:
 				c.rates[code] = d.rate[code]
 	if d.get("orders") is Array:
 		for o: Dictionary in d.orders:
