@@ -249,6 +249,7 @@ func complete(o: OrderBook.Order) -> void:
 	if not extra and not repeat:
 		extra = " " + Data.REWARD_LINES[c.orders_filled % Data.REWARD_LINES.size()]
 	text += extra
+	book.rotate_new_looks()
 	book.fill(o.code)
 	if not book.pays(o):
 		text += " They will not ask for this shape again."
@@ -448,7 +449,7 @@ func _open_planet() -> void:
 		colonies[planet_id] = c
 	colony = colonies[planet_id]
 	map = PlanetMap.new()
-	map.generate(planet_id, tour, colony.base, colony.owned, colony.cleared)
+	map.generate(planet_id, tour, colony.base, colony.owned, colony.cleared, colony.old_land)
 	factory = Factory.new(map)
 	factory.delivered.connect(_sell)
 	for m: Array in colony.machines:
@@ -460,6 +461,7 @@ func _open_planet() -> void:
 	_opened_at = Time.get_ticks_msec() / 1000.0
 	_last_tick = Time.get_unix_time_from_system()
 	_tune()
+	book.drop_impossible()
 	if not book.is_full():
 		book.fill()
 	colony_loaded.emit()
@@ -553,7 +555,7 @@ func pack() -> Dictionary:
 	for k: String in licences:
 		lic[k] = 1
 	return {
-		"v": 2, "era": 1, "q4": 1, "terr": 1, "t": Time.get_unix_time_from_system() * 1000,
+		"v": 2, "era": 1, "q4": 1, "terr": 1, "k8": 1, "t": Time.get_unix_time_from_system() * 1000,
 		"cr": credits, "run": tour_credits, "tot": total_credits, "fav": favor, "gl": glory, "cp": coupons,
 		"lic": lic, "ch": charted, "cur": planet_id, "tour": tour, "pl": pl, "up": upgrades, "pk": perks,
 		"codex": shapes_sold, "done": orders_done, "fees": council_fees,
@@ -609,6 +611,9 @@ func load_text(text: String) -> bool:
 			licences[k] = true
 	if licences.has("paint"):
 		licences["r"] = true
+	# Before there were eight kinds, the X licence turned diamonds into four-pointed stars.
+	if licences.has("X") and not s.get("k8"):
+		licences["O"] = true
 	charted = s.get("ch", [0]).map(func(v: float) -> int: return int(v))
 	for k: String in upgrades:
 		upgrades[k] = mini(int(s.get("up", {}).get(k, 0)), Data.UPGRADES[k].max)

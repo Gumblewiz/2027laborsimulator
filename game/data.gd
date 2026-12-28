@@ -20,9 +20,14 @@ const COLORS := {
 	"o": Color("ff8b1c"), "p": Color("9d4ce0"), "g": Color("36b04c"), "w": Color("ffffff"),
 }
 const COLOR_NAMES := {"u": "", "r": "red", "y": "yellow", "b": "blue", "o": "orange", "p": "purple", "g": "green", "w": "white"}
-const KIND_NAMES := {"C": "circle", "S": "square", "T": "diamond", "F": "flower", "D": "cog", "X": "star"}
-const EVOLVES_TO := {"C": "F", "S": "D", "T": "X"}
-const EVOLVES_FROM := {"F": "C", "D": "S", "X": "T"}
+const KIND_NAMES := {
+	"C": "circle", "S": "square", "T": "diamond", "X": "four-pointed star",
+	"F": "flower", "D": "cog", "O": "octagon", "E": "eight-pointed star",
+}
+const BASIC_KINDS: Array[String] = ["C", "S", "T", "X"]  ## The ones you dig up, simplest first.
+const EVOLVES_TO := {"C": "F", "S": "D", "T": "O", "X": "E"}
+const EVOLVES_FROM := {"F": "C", "D": "S", "O": "T", "E": "X"}
+const MAX_LAYERS := 1             ## Set this to 4 and the fuser stacks overlapping shapes again.
 const MIXES := {
 	"ry": "o", "yr": "o", "rb": "p", "br": "p", "yb": "g", "by": "g",
 	"ob": "w", "bo": "w", "py": "w", "yp": "w", "gr": "w", "rg": "w",
@@ -56,9 +61,9 @@ const MACHINES := [
 	{"id": "void", "name": "Void", "cost": 0, "growth": 1.0, "time": 0.0, "licence": "cut",
 		"about": "Swallows whatever you do not want."},
 	{"id": "fuse", "name": "Fuser", "cost": 1500, "growth": 1.15, "time": 2.2, "licence": "fuse",
-		"about": "Joins the pieces from its two arms if they fit together. If they overlap, the right one goes inside the left one."},
+		"about": "Joins the pieces from its two arms side by side. Pieces that overlap do not go in."},
 	{"id": "evo", "name": "Evolver", "cost": 30000, "growth": 1.15, "time": 2.5, "licence": "evo",
-		"about": "Circle to flower, square to cog, diamond to star. Cogs and stars need their own licence."},
+		"about": "Circle to flower, square to cog, diamond to octagon, four-pointed star to eight-pointed. All but flowers need their own licence."},
 	{"id": "lift", "name": "Cable lift", "cost": 150, "growth": 1.08, "time": 0.0, "licence": "lift",
 		"about": "Carries shapes over anything to the next lift ahead, up to 6 tiles on. Both must face the same way."},
 	{"id": "rot", "name": "Rotator", "cost": 500, "growth": 1.14, "time": 1.6, "licence": "rot",
@@ -79,19 +84,24 @@ const FOOTPRINTS := {
 ## The order of the buttons in the toolbar.
 const TOOLBAR := [BELT, EXTRACTOR, CROSSING, SPLITTER, CUTTER, VOID, ROTATOR, FUSER, PAINTER, MIXER, EVOLVER, LIFT]
 
+# --- Ore ---------------------------------------------------------------------
+const NODE_SIZE := [1.3, 1.9]     ## Smallest and largest radius of an ore node, in tiles.
+const SECOND_NODE_CHANCE := 0.45  ## Every land square has one node. This many have two.
+
 # --- Planets -----------------------------------------------------------------
 ## cost is favor, rank is how many clearance raises you need. The multipliers after
-## that are optional: pay, dig, belt, process, dye, price.
+## that are optional: pay, dig, belt, process, dye, price. "shapes" can be dug beside the ship.
+## "more" can only be dug on other squares.
 const PLANETS := [
-	{"name": "Ashfields", "shapes": "CS", "dyes": "rb", "cost": 0, "rank": 0, "pay": 1.0,
+	{"name": "Ashfields", "shapes": "CS", "more": "TX", "dyes": "rb", "cost": 0, "rank": 0, "pay": 1.0,
 		"about": "Colony 7. Ash, scrap and a river of sludge.", "rule": "No special conditions."},
-	{"name": "Cindermaw", "shapes": "CT", "dyes": "ry", "cost": 14, "rank": 3, "pay": 1.15, "dig": 1.25,
+	{"name": "Cindermaw", "shapes": "CT", "more": "X", "dyes": "ry", "cost": 14, "rank": 3, "pay": 1.15, "dig": 1.25,
 		"about": "Lava rivers and cooling chasms. Nothing floats here.", "rule": "Extractors dig 25% faster. Shapes pay 15% more."},
-	{"name": "Glacier Nine", "shapes": "ST", "dyes": "by", "cost": 28, "rank": 6, "pay": 1.4, "belt": 0.85,
+	{"name": "Glacier Nine", "shapes": "ST", "more": "X", "dyes": "by", "cost": 28, "rank": 6, "pay": 1.4, "belt": 0.85,
 		"about": "Crevasses, and frozen lakes that hold belts but not machines.", "rule": "Belts run 15% slower. Shapes pay 40% more."},
-	{"name": "The Mire", "shapes": "CT", "dyes": "rby", "cost": 45, "rank": 9, "pay": 1.5, "process": 0.9, "dye": 2.0,
+	{"name": "The Mire", "shapes": "CT", "more": "X", "dyes": "rby", "cost": 45, "rank": 9, "pay": 1.5, "process": 0.9, "dye": 2.0,
 		"about": "More swamp than land, and the thickets grow back in dreams.", "rule": "Dye digs twice as fast, machines run 10% slower. Shapes pay 50% more."},
-	{"name": "Foundry Moon", "shapes": "CST", "dyes": "rby", "cost": 70, "rank": 13, "pay": 2.0, "price": 0.8,
+	{"name": "Foundry Moon", "shapes": "CST", "more": "X", "dyes": "rby", "cost": 70, "rank": 13, "pay": 2.0, "price": 0.8,
 		"about": "A dead city cut by straight, bottomless trenches.", "rule": "Machines cost 20% less. Shapes pay double."},
 ]
 
@@ -127,9 +137,11 @@ const LOOKS := [
 const LICENCES := {
 	"S": {"name": "Squares", "cost": 2, "group": "shape"},
 	"T": {"name": "Diamonds", "cost": 8, "group": "shape"},
+	"X": {"name": "Four-pointed stars", "cost": 10, "group": "shape"},
 	"evo": {"name": "Evolver and flowers", "cost": 30, "group": "shape", "needs": "fuse"},
 	"D": {"name": "Cogs", "cost": 14, "group": "shape", "needs": "evo"},
-	"X": {"name": "Stars", "cost": 16, "group": "shape", "needs": "evo"},
+	"O": {"name": "Octagons", "cost": 16, "group": "shape", "needs": "evo"},
+	"E": {"name": "Eight-pointed stars", "cost": 18, "group": "shape", "needs": "evo"},
 	"cut": {"name": "Cutter and void", "cost": 4, "group": "machine"},
 	"rot": {"name": "Rotator", "cost": 6, "group": "machine", "needs": "cut"},
 	"fuse": {"name": "Fuser", "cost": 10, "group": "machine", "needs": "rot"},
@@ -163,6 +175,10 @@ const PERKS := {
 # --- The overlords -----------------------------------------------------------
 const OVERLORDS := ["Overlord Zub", "Vizier Quellith", "Ib and Ob", "Auditor Mnemm"]
 const OPEN_ORDERS := 3
+const NEW_LOOK_CHANCE := 0.2      ## How often a new order needs a shape or colour licence you do not have.
+const NEW_LOOK_LEAVES := 0.4      ## How often such an order is withdrawn when you fill another one.
+const HALVES_CHANCE := 0.75       ## Of the orders for cut shapes, how many use halves and not quarters.
+const BASIC_COLORS_CHANCE := 0.85 ## How many coloured orders stick to red, yellow and blue.
 const REPEAT_PAY := 0.6           ## Favor for a shape they already had, compared to last time.
 
 ## Who says it, which shapes it fits (a regular expression on the shape code), and the line.
@@ -185,7 +201,7 @@ const QUIPS := [
 	[0, ":.*:", "Three layers or more. Colony 6 said it could not be done. There is no Colony 6."],
 	[0, "F", "Flowers are extinct. Manufacture some and tell the children they are real."],
 	[1, "D", "Cogs for the high council. Do not look directly at the high council."],
-	[3, "X", "These stars are medals. You will not receive one."],
+	[3, "[XE]", "These stars are medals. You will not receive one."],
 	[3, ".", "The quota has always been this high."],
 	[1, ".", "Sleep has been rescheduled. Shapes have not."],
 	[2, ".", "The moon requires this. Do not look at the moon."],

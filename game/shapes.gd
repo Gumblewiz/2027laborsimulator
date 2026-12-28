@@ -2,9 +2,9 @@ class_name Shapes
 ## Shape codes, and what machines do to them.
 ##
 ## A shape is four quarters of two letters each, clockwise from the top right:
-## kind (C S T F D X) then colour (u r y b o p g w), or "--" for a gap.
+## kind (see KIND_NAMES in data.gd) then colour (u r y b o p g w), or "--" for a gap.
 ##   "CrCrSbSb"           right half red circle, left half blue square
-##   "CuCuCuCu:SrSrSrSr"  a red square nested inside a grey circle
+##   "CuCuCuCu:SrSrSrSr"  a red square nested inside a grey circle (only if MAX_LAYERS allows it)
 ## Dye is a star and a colour, such as "*r".
 
 const EMPTY := "--------"
@@ -64,6 +64,7 @@ static func evolve(code: String) -> String:
 	return out
 
 
+## Returns "" if the pieces overlap and stacking is off.
 static func fuse(left: String, right: String) -> String:
 	var a := layers(left)
 	var b := layers(right)
@@ -75,8 +76,8 @@ static func fuse(left: String, right: String) -> String:
 		for j in [0, 2, 4, 6]:
 			var p := x.substr(j, 2)
 			var q := y.substr(j, 2)
-			if p != "--" and q != "--":  # They overlap, so the right one goes inside.
-				return ":".join((a + b).slice(0, 4))
+			if p != "--" and q != "--":  # They overlap, so the right one goes inside, if it may.
+				return ":".join((a + b).slice(0, Data.MAX_LAYERS)) if Data.MAX_LAYERS > 1 else ""
 			layer += q if p == "--" else p
 		joined.append(layer)
 	return ":".join(joined)
@@ -185,9 +186,7 @@ static func name_of(code: String) -> String:
 	var text := ", holding a ".join(names)
 	for w in ["two", "top", "bottom", "left", "right", "patch"]:
 		text = text.replace("holding a " + w, "holding " + w)
-	if text.begins_with("a o"):
-		text = "an o" + text.substr(3)
-	return text.replace(" a o", " an o")
+	return text.replace(" a o", " an o").replace(" a e", " an e")
 
 
 ## What a deposit holds, such as "circles" or "red dye".

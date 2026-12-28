@@ -8,6 +8,7 @@ var orders_filled := 0
 var clearance := 0                   ## 0 to 4, up one for every four orders.
 var owned: Array = [Data.HOME_SECTOR]
 var cleared: Array = []              ## Tiles where loose rock was removed.
+var old_land: Array = []             ## Squares that keep the ore they had before nodes became small.
 var rates := {}                      ## Shapes a second reaching the ship, by code.
 ## Every machine as [type, x, y, dir]. A new colony gets one working line.
 var machines: Array = [
@@ -19,7 +20,7 @@ var machines: Array = [
 func pack() -> Dictionary:
 	return {
 		"ord": orders_filled, "st": clearance, "orders": orders.map(func(o: OrderBook.Order) -> Dictionary: return o.pack()),
-		"rate": rates, "ents": machines, "clr": cleared, "own": owned, "base": base,
+		"rate": rates, "ents": machines, "clr": cleared, "own": owned, "keep": old_land, "base": base,
 	}
 
 
@@ -30,8 +31,11 @@ static func unpack(d: Dictionary) -> Colony:
 	c.clearance = int(d.get("st", 0))
 	c.owned = _ints(d.get("own"), c.owned)
 	c.cleared = _ints(d.get("clr"), [])
+	c.old_land = _ints(d.get("keep"), c.owned.duplicate())
 	if d.get("rate") is Dictionary:
-		c.rates = d.rate
+		for code: String in d.rate:  # Older saves may hold stacked shapes.
+			if Shapes.layers(code).size() <= Data.MAX_LAYERS:
+				c.rates[code] = d.rate[code]
 	if d.get("orders") is Array:
 		for o: Dictionary in d.orders:
 			c.orders.append(OrderBook.Order.unpack(o))
