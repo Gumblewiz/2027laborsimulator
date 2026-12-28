@@ -206,11 +206,21 @@ func _slot(m: Machine, x: int, y: int, code: String, dir: int) -> int:
 			var mixed: String = Data.MIXES.get(other[0][1] + code[1], "")
 			if mixed == "" or (mixed == "w" and not licences.has("w")):
 				return -1
+	if m.type == Data.FUSER:  # Refuse a piece that overlaps the one it would be joined to.
+		var partners: Array = m.slots[1 - i]
+		if partners.size() > slot.size():
+			var pair := [code, partners[slot.size()]]
+			if Shapes.fuse(pair[i], pair[1 - i]) == "":
+				m.clash = true
+				return -1
 	return i
 
 
 func can_evolve(code: String) -> bool:
-	return (not code.contains("S") or licences.has("D")) and (not code.contains("T") or licences.has("X"))
+	for k: String in Data.EVOLVES_TO:
+		if k != "C" and code.contains(k) and not licences.has(Data.EVOLVES_TO[k]):
+			return false
+	return true
 
 
 ## Try to hand a shape to whatever is one step on. over is how far it has already gone past the edge.
@@ -404,6 +414,7 @@ func _start_work(m: Machine) -> Variant:
 
 
 func _run_machine(m: Machine, dt: float) -> void:
+	m.clash = false
 	if m.ready.is_empty():
 		if not m.is_working:
 			var work: Variant = _start_work(m)

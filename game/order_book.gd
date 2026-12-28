@@ -38,7 +38,7 @@ func ability(licences: Dictionary = Game.licences, land := "own") -> Ability:
 	var a := Ability.new()
 	a.licences = licences
 	var have := Game.map.reach(land, licences.has("pont"))
-	for k in ["C", "S", "T"]:
+	for k in Data.BASIC_KINDS:
 		if (k == "C" or licences.has(k)) and have.has(Shapes.whole(k + "u")):
 			a.kinds.append(k)
 	if licences.has("evo"):
@@ -61,7 +61,7 @@ func ability(licences: Dictionary = Game.licences, land := "own") -> Ability:
 
 func can_make(a: Ability, code: String) -> bool:
 	var layers := Shapes.layers(code)
-	if layers.size() > 1 and not a.licences.has("fuse"):
+	if layers.size() > Data.MAX_LAYERS or (layers.size() > 1 and not a.licences.has("fuse")):
 		return false
 	for l in layers:
 		for k in Shapes.pattern_licences(l):
@@ -153,6 +153,12 @@ func shortfall() -> float:
 
 func is_full() -> bool:
 	return Game.colony.orders.size() >= Data.OPEN_ORDERS and Game.colony.orders.all(func(o: Order) -> bool: return pays(o) > 0)
+
+
+## Withdraw orders that nobody could make, such as stacked shapes from an older save.
+func drop_impossible() -> void:
+	var able := ability()
+	Game.colony.orders.assign(Game.colony.orders.filter(func(o: Order) -> bool: return needs(o, able) != "?"))
 
 
 ## Keep three orders open: two you can make now, and one or more that is a single licence away.
@@ -284,6 +290,7 @@ func _draft(a: Ability, skip: Array, test := Callable()) -> Order:
 		var most := 1
 		if a.licences.has("fuse"):
 			most = 1 + int(c.orders_filled >= 6) + int(c.orders_filled >= 13) + int(c.orders_filled >= 20)
+			most = mini(most, Data.MAX_LAYERS)
 		var code := ""
 		var nests := true
 		for i in most - int(most * pow(randf(), 1.3)):

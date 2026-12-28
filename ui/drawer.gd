@@ -123,9 +123,8 @@ func _found_on(key: String) -> String:
 	for p: Dictionary in Data.PLANETS:
 		var here := false
 		match key:
-			"S", "T": here = p.shapes.contains(key)
-			"D": here = p.shapes.contains("S")
-			"X": here = p.shapes.contains("T")
+			"S", "T", "X": here = (p.shapes + p.more).contains(key)
+			"D", "O", "E": here = (p.shapes + p.more).contains(Data.EVOLVES_FROM[key])
 			"paint": here = p.dyes.contains("r")
 			"b", "y": here = p.dyes.contains(key)
 			"w": here = p.dyes.length() == 3
@@ -177,7 +176,7 @@ func _planets() -> void:
 		var p: Dictionary = Data.PLANETS[id]
 		var ores := HBoxContainer.new()
 		ores.add_theme_constant_override("separation", 3)
-		for k in p.shapes:
+		for k in p.shapes + p.more:
 			ores.add_child(Ui.picture(Art.shape(Shapes.whole(k + "u")), 22))
 		for k in p.dyes:
 			ores.add_child(Ui.picture(Art.shape("*" + k), 22))
@@ -247,7 +246,7 @@ func _coupon() -> void:
 
 const HOW_TO := [
 	"Dig shapes, change them, and belt them into the ship. Anything pays; filling an order adds a bonus and favor. Three orders are open at once and a delivery counts toward any that match. Some ask for things that are one licence away. An overlord who gets a shape you have already delivered on order pays less favor each time, and stops asking once it would pay none, so new shapes are worth chasing. If you run out of shapes to make and cannot afford a licence, the council sells you the missing favor for credits, at four times the price each time. Spend favor on licences for new shapes, dyes and machines, and to chart new planets. Every 4 orders on a planet raise your clearance, which brings 3 favor and harder orders.",
-	"You start with one small square of land. Tap any neighbouring square to see what ore it holds and buy it with credits. Land is very expensive and each square costs far more than the last, so most of the game is fitting each order into the room you have. Removing machines refunds them in full, so tear lines down and rebuild freely. Overlords only ask for shapes that should fit your land. Shapes are made of four quarters. The cutter splits them into left and right, the rotator turns them clockwise, and the fuser joins pieces that fit or nests ones that overlap, so with all three you can build any pattern. Machines cover several tiles, each with its own outline, and the pointer holds the tile where the first input goes. On machines, pale notches are inputs, teal notches take dye, yellow arrows are outputs. A green lamp means working, a red lamp means the output is blocked.",
+	"You start with one small square of land. Tap any neighbouring square to see what ore it holds and buy it with credits. Land is very expensive and each square costs far more than the last, so most of the game is fitting each order into the room you have. Removing machines refunds them in full, so tear lines down and rebuild freely. Overlords only ask for shapes that should fit your land. Shapes are made of four quarters. The cutter splits them into left and right, the rotator turns them clockwise, and the fuser joins pieces side by side, so with all three you can build any pattern. Machines cover several tiles, each with its own outline, and the pointer holds the tile where the first input goes. On machines, pale notches are inputs, teal notches take dye, yellow arrows are outputs. A green lamp means working, a red lamp means the output is blocked, or that the two pieces at a fuser overlap.",
 	"Each belt tile holds two shapes and no more. When a belt is full it backs up and everything feeding it waits, so run several lines into the ship, use all four of its sides, remember that a crossing passes only one shape at a time, and send finished shapes instead of raw ones.",
 	"Rivers take belts on pontoons, ice takes belts but not machines, and loose rock can be cleared with Remove. Lava, chasms and tall rock need a way round, or a pair of cable lifts.",
 ]

@@ -38,8 +38,8 @@ func _draw_machine(m: Machine) -> void:
 	draw_texture_rect(Art.machine(m.type, m.dir), Rect2(box.get_center() - box.size * swell / 2, box.size * swell), false)
 	if m.type == Data.EXTRACTOR:
 		draw_texture_rect(Art.shape(Game.map.deposits[PlanetMap.at(m.x, m.y)]), Rect2(m.x + 0.56, m.y + 0.54, 0.36, 0.36), false)
-	if Data.MACHINES[m.type].time > 0:  # Green: working. Red: nowhere to put the result.
-		var stuck := not m.ready.is_empty() and m.pulse <= 0
+	if Data.MACHINES[m.type].time > 0:  # Green: working. Red: nowhere to put the result, or pieces that overlap.
+		var stuck := (not m.ready.is_empty() and m.pulse <= 0) or (m.clash and not m.is_working)
 		var color := Color("ff3b22") if stuck else Color("8fdc6a") if m.is_working else Color("4b4b44")
 		if stuck or m.is_working:
 			_dot(m.x + 0.19, m.y + 0.2, 0.17, Color(color, 0.27))

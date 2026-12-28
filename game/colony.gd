@@ -31,7 +31,9 @@ static func unpack(d: Dictionary) -> Colony:
 	c.owned = _ints(d.get("own"), c.owned)
 	c.cleared = _ints(d.get("clr"), [])
 	if d.get("rate") is Dictionary:
-		c.rates = d.rate
+		for code: String in d.rate:  # Older saves may hold stacked shapes.
+			if Shapes.layers(code).size() <= Data.MAX_LAYERS:
+				c.rates[code] = d.rate[code]
 	if d.get("orders") is Array:
 		for o: Dictionary in d.orders:
 			c.orders.append(OrderBook.Order.unpack(o))

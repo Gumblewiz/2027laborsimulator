@@ -54,6 +54,7 @@ func generate(id: int, tour: int, base: String, own: Array, cleared: Array) -> v
 		_reach_cache.clear()
 		if _is_fair(info):
 			break
+	_place_more(info.more)
 	owned = {}
 	for s in own:
 		owned[int(s)] = true
@@ -340,6 +341,22 @@ func _place_ores(base: String) -> void:
 		_field(dyes[i], angle, 17 + i * 5 + _r.next() * 3, 2.3)
 	for j in 2:
 		for code: String in [raw] + rest + dyes:
+			var angle := _angle()
+			var dist := 29 + j * 15 + _r.next() * 7
+			_field(code, angle, dist, 3 + _r.next() * 0.8)
+
+
+## The extra shapes: one field each within reach of the ship, and two rich ones far away.
+func _place_more(kinds: String) -> void:
+	var side := _r.below(4)
+	for i in kinds.length():
+		var code := Shapes.whole(kinds[i] + "u")
+		for attempt in 30:
+			_field(code, (side + i + attempt) % 4 * PI / 2 + (_r.next() - 0.5) * 0.6, 14, 2.2)
+			_reach_cache.clear()
+			if reach("wide", false).has(code):
+				break
+		for j in 2:
 			var angle := _angle()
 			var dist := 29 + j * 15 + _r.next() * 7
 			_field(code, angle, dist, 3 + _r.next() * 0.8)

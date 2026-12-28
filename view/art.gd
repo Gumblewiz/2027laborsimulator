@@ -3,7 +3,7 @@ class_name Art
 ## they are needed, from the pieces in res://art/shapes.
 
 const CELL := 96
-const _KINDS := "CSTFDX"
+const _KINDS := "CSTFDXOE"
 const _COLORS := "urybopgw"
 
 static var _shapes := {}
