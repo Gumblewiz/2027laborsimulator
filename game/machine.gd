@@ -55,7 +55,7 @@ var ready: Array = []               ## Results: [code, Port].
 var working: Array = []             ## The same, while the work goes on.
 var is_working := false
 var countdown := 0.0
-var clash := false                  ## Fusers only: a piece is waiting that overlaps its partner.
+var clash := false                  ## Fusers and stackers: a piece is waiting that cannot join its partner.
 var pulse := 0.0                    ## Drawing only: the little bump when something happens.
 
 # Lifts.

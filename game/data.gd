@@ -27,7 +27,7 @@ const KIND_NAMES := {
 const BASIC_KINDS: Array[String] = ["C", "S", "T", "X"]  ## The ones you dig up, simplest first.
 const EVOLVES_TO := {"C": "F", "S": "D", "T": "O", "X": "E"}
 const EVOLVES_FROM := {"F": "C", "D": "S", "O": "T", "E": "X"}
-const MAX_LAYERS := 1             ## Set this to 4 and the fuser stacks overlapping shapes again.
+const MAX_LAYERS := 4             ## The most there are pictures for. PLANETS says when each level opens.
 const MIXES := {
 	"ry": "o", "yr": "o", "rb": "p", "br": "p", "yb": "g", "by": "g",
 	"ob": "w", "bo": "w", "py": "w", "yp": "w", "gr": "w", "rg": "w",
@@ -36,7 +36,7 @@ const MIX_RECIPE := {"o": ["r", "y"], "p": ["r", "b"], "g": ["y", "b"], "w": ["o
 
 # --- Machines ----------------------------------------------------------------
 # The order matters: save files store a machine as its number in this list.
-enum {BELT, EXTRACTOR, CROSSING, SPLITTER, PAINTER, MIXER, CUTTER, VOID, FUSER, EVOLVER, LIFT, ROTATOR}
+enum {BELT, EXTRACTOR, CROSSING, SPLITTER, PAINTER, MIXER, CUTTER, VOID, FUSER, EVOLVER, LIFT, ROTATOR, STACKER}
 
 const BELT_SLOTS := 2             ## Shapes that fit on one belt tile.
 const LIFT_RANGE := 6
@@ -68,6 +68,8 @@ const MACHINES := [
 		"about": "Carries shapes over anything to the next lift ahead, up to 6 tiles on. Both must face the same way."},
 	{"id": "rot", "name": "Rotator", "cost": 500, "growth": 1.14, "time": 1.6, "licence": "rot",
 		"about": "Turns a shape a quarter turn clockwise and sends it out round the corner."},
+	{"id": "stack", "name": "Stacker", "cost": 20000, "growth": 1.15, "time": 2.5, "licence": "stack",
+		"about": "Puts the shape from the short arm on top of the one from the long arm. Stacks that would be too tall do not go in."},
 ]
 
 ## Machines that cover several tiles, written as [forward, right] steps from the tile
@@ -79,10 +81,14 @@ const FOOTPRINTS := {
 	PAINTER: {"cells": [[0, 0], [1, 0], [2, 0], [0, 1]], "in": [[0, 0], [0, 1]], "out": [[2, 0]]},
 	MIXER: {"cells": [[0, 0], [1, 0], [0, 1], [1, 1]], "in": [[0, 0], [0, 1]], "out": [[1, 0]]},
 	EVOLVER: {"cells": [[0, 0], [1, 0], [1, 1], [2, 1]], "in": [[0, 0]], "out": [[2, 1]]},
+	STACKER: {"cells": [[0, 0], [1, 0], [2, 0], [0, -1]], "in": [[0, 0], [0, -1]], "out": [[2, 0]]},
 }
 
 ## The order of the buttons in the toolbar.
-const TOOLBAR := [BELT, EXTRACTOR, CROSSING, SPLITTER, CUTTER, VOID, ROTATOR, FUSER, PAINTER, MIXER, EVOLVER, LIFT]
+const TOOLBAR := [BELT, EXTRACTOR, CROSSING, SPLITTER, CUTTER, VOID, ROTATOR, FUSER, PAINTER, MIXER, EVOLVER, LIFT, STACKER]
+
+## Keys for the machines past the tenth button.
+const TOOL_KEYS := {EVOLVER: "E", LIFT: "L", STACKER: "K"}
 
 # --- Ore ---------------------------------------------------------------------
 const NODE_SIZE := [1.3, 1.9]     ## Smallest and largest radius of an ore node, in tiles.
@@ -91,17 +97,18 @@ const SECOND_NODE_CHANCE := 0.45  ## Every land square has one node. This many h
 # --- Planets -----------------------------------------------------------------
 ## cost is favor, rank is how many clearance raises you need. The multipliers after
 ## that are optional: pay, dig, belt, process, dye, price. "shapes" can be dug beside the ship.
-## "more" can only be dug on other squares.
+## "more" can only be dug on other squares. "stack" is how many layers the stacker may pile up
+## once you have reached this planet. "unlocks" is only the text that says what is new.
 const PLANETS := [
 	{"name": "Ashfields", "shapes": "CS", "more": "TX", "dyes": "rb", "cost": 0, "rank": 0, "pay": 1.0,
 		"about": "Colony 7. Ash, scrap and a river of sludge.", "rule": "No special conditions."},
-	{"name": "Cindermaw", "shapes": "CT", "more": "X", "dyes": "ry", "cost": 14, "rank": 3, "pay": 1.15, "dig": 1.25,
+	{"name": "Cindermaw", "shapes": "CT", "more": "X", "dyes": "ry", "cost": 14, "rank": 3, "pay": 1.15, "dig": 1.25, "unlocks": "the painter licence",
 		"about": "Lava rivers and cooling chasms. Nothing floats here.", "rule": "Extractors dig 25% faster. Shapes pay 15% more."},
-	{"name": "Glacier Nine", "shapes": "ST", "more": "X", "dyes": "by", "cost": 28, "rank": 6, "pay": 1.4, "belt": 0.85,
+	{"name": "Glacier Nine", "shapes": "ST", "more": "X", "dyes": "by", "cost": 28, "rank": 6, "pay": 1.4, "belt": 0.85, "stack": 2, "unlocks": "the stacker licence, for shapes two layers high",
 		"about": "Crevasses, and frozen lakes that hold belts but not machines.", "rule": "Belts run 15% slower. Shapes pay 40% more."},
-	{"name": "The Mire", "shapes": "CT", "more": "X", "dyes": "rby", "cost": 45, "rank": 9, "pay": 1.5, "process": 0.9, "dye": 2.0,
+	{"name": "The Mire", "shapes": "CT", "more": "X", "dyes": "rby", "cost": 45, "rank": 9, "pay": 1.5, "process": 0.9, "dye": 2.0, "stack": 3, "unlocks": "stacks three layers high",
 		"about": "More swamp than land, and the thickets grow back in dreams.", "rule": "Dye digs twice as fast, machines run 10% slower. Shapes pay 50% more."},
-	{"name": "Foundry Moon", "shapes": "CST", "more": "X", "dyes": "rby", "cost": 70, "rank": 13, "pay": 2.0, "price": 0.8,
+	{"name": "Foundry Moon", "shapes": "CST", "more": "X", "dyes": "rby", "cost": 70, "rank": 13, "pay": 2.0, "price": 0.8, "stack": 4, "unlocks": "stacks four layers high",
 		"about": "A dead city cut by straight, bottomless trenches.", "rule": "Machines cost 20% less. Shapes pay double."},
 ]
 
@@ -134,6 +141,7 @@ const LOOKS := [
 
 # --- Things to buy -----------------------------------------------------------
 ## Bought with favor. "needs" is another licence you must hold first.
+## "planet" is how far you must have got: 1 is the second planet in PLANETS, 2 the third.
 const LICENCES := {
 	"S": {"name": "Squares", "cost": 2, "group": "shape"},
 	"T": {"name": "Diamonds", "cost": 8, "group": "shape"},
@@ -148,18 +156,26 @@ const LICENCES := {
 	"split": {"name": "Splitter", "cost": 2, "group": "machine"},
 	"pont": {"name": "Pontoons, to run belts over rivers", "cost": 3, "group": "machine"},
 	"lift": {"name": "Cable lift, to cross anything", "cost": 8, "group": "machine"},
-	"paint": {"name": "Painter and red dye", "cost": 40, "group": "colour", "needs": "fuse"},
+	"stack": {"name": "Stacker", "cost": 30, "group": "machine", "planet": 2},
+	"paint": {"name": "Painter and red dye", "cost": 40, "group": "colour", "needs": "fuse", "planet": 1},
 	"b": {"name": "Blue dye", "cost": 15, "group": "colour", "needs": "paint"},
 	"y": {"name": "Yellow dye", "cost": 20, "group": "colour", "needs": "paint"},
 	"mix": {"name": "Mixer, for orange, purple and green", "cost": 30, "group": "colour", "needs": "paint"},
 	"w": {"name": "White", "cost": 45, "group": "colour", "needs": "mix"},
 }
 
-## Bought with credits, lost when you start a new tour.
+## Bought with credits, lost when you start a new tour. The ones named after a machine's id
+## speed up that machine, and show up once you hold its licence.
 const UPGRADES := {
 	"ext": {"name": "Deeper drills", "about": "Extractors dig 20% faster", "cost": 150.0, "growth": 2.0, "max": 20},
 	"belt": {"name": "Faster belts", "about": "Belts carry 20% more. Still two shapes a tile", "cost": 200.0, "growth": 2.1, "max": 20},
-	"proc": {"name": "Longer shifts", "about": "All machines work 20% faster", "cost": 300.0, "growth": 2.05, "max": 20},
+	"cut": {"name": "Longer cutter shifts", "about": "Cutters work 20% faster", "cost": 100.0, "growth": 2.05, "max": 20},
+	"rot": {"name": "Longer rotator shifts", "about": "Rotators work 20% faster", "cost": 120.0, "growth": 2.05, "max": 20},
+	"fuse": {"name": "Longer fuser shifts", "about": "Fusers work 20% faster", "cost": 200.0, "growth": 2.05, "max": 20},
+	"paint": {"name": "Longer painter shifts", "about": "Painters work 20% faster", "cost": 400.0, "growth": 2.05, "max": 20},
+	"mix": {"name": "Longer mixer shifts", "about": "Mixers work 20% faster", "cost": 500.0, "growth": 2.05, "max": 20},
+	"evo": {"name": "Longer evolver shifts", "about": "Evolvers work 20% faster", "cost": 800.0, "growth": 2.05, "max": 20},
+	"stack": {"name": "Longer stacker shifts", "about": "Stackers work 20% faster", "cost": 800.0, "growth": 2.05, "max": 20},
 	"val": {"name": "Better grovelling", "about": "Every shape pays 25% more", "cost": 400.0, "growth": 2.3, "max": 999},
 	"off": {"name": "Night shift", "about": "Away and off-planet earnings up 10%, limit up 2 hours", "cost": 2000.0, "growth": 6.0, "max": 5},
 }
@@ -177,6 +193,7 @@ const OVERLORDS := ["Overlord Zub", "Vizier Quellith", "Ib and Ob", "Auditor Mne
 const OPEN_ORDERS := 3
 const NEW_LOOK_CHANCE := 0.2      ## How often a new order needs a shape or colour licence you do not have.
 const NEW_LOOK_LEAVES := 0.4      ## How often such an order is withdrawn when you fill another one.
+const STACKED_CHANCE := 0.4       ## How many orders are for stacks, once you can make them.
 const HALVES_CHANCE := 0.75       ## Of the orders for cut shapes, how many use halves and not quarters.
 const BASIC_COLORS_CHANCE := 0.85 ## How many coloured orders stick to red, yellow and blue.
 const REPEAT_PAY := 0.6           ## Favor for a shape they already had, compared to last time.

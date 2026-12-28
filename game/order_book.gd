@@ -28,6 +28,7 @@ class Ability:
 	var licences: Dictionary
 	var kinds: Array[String] = []    ## Raw and evolved kinds, simplest first.
 	var colors: Array[String] = []
+	var layers := 1
 
 static var _quip_patterns: Array[RegEx] = []
 
@@ -37,6 +38,7 @@ static var _quip_patterns: Array[RegEx] = []
 func ability(licences: Dictionary = Game.licences, land := "own") -> Ability:
 	var a := Ability.new()
 	a.licences = licences
+	a.layers = Game.stack_limit(licences)
 	var have := Game.map.reach(land, licences.has("pont"))
 	for k in Data.BASIC_KINDS:
 		if (k == "C" or licences.has(k)) and have.has(Shapes.whole(k + "u")):
@@ -61,7 +63,7 @@ func ability(licences: Dictionary = Game.licences, land := "own") -> Ability:
 
 func can_make(a: Ability, code: String) -> bool:
 	var layers := Shapes.layers(code)
-	if layers.size() > Data.MAX_LAYERS or (layers.size() > 1 and not a.licences.has("fuse")):
+	if layers.size() > a.layers:
 		return false
 	for l in layers:
 		for k in Shapes.pattern_licences(l):
@@ -323,19 +325,16 @@ func _draft(a: Ability, skip: Array, test := Callable()) -> Order:
 	var best := ""
 	var picky := test.is_valid()
 	for t in 90 if picky else 40:
-		var most := 1
-		if a.licences.has("fuse"):
-			most = 1 + int(c.orders_filled >= 6) + int(c.orders_filled >= 13) + int(c.orders_filled >= 20)
-			most = mini(most, Data.MAX_LAYERS)
+		var height := randi_range(2, a.layers) if a.layers > 1 and randf() < Data.STACKED_CHANCE else 1
 		var code := ""
 		var nests := true
-		for i in most - int(most * pow(randf(), 1.3)):
+		for i in height:
 			var layer := _random_layer(a)
 			if code == "":
 				code = layer
 			else:
-				nests = nests and Shapes.fuse(code, layer) == code + ":" + layer
-				code += ":" + layer
+				nests = nests and Shapes.fuse(code, layer) == ""  # Pieces that fit side by side need no stacker.
+				code = Shapes.stack(code, layer)
 		if not nests or skip.has(code) or _is_spent(code) or (picky and not test.call(code)):
 			continue
 		if Shapes.steps(code).size() > 5 + c.clearance * 4 + (4 if picky else 0):

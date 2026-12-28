@@ -16,6 +16,7 @@ const TICK := 1.0 / 30
 const SAVE_EVERY := 10.0
 const START_CREDITS := 40.0
 const GLORY_STEP := 4e5
+const OLD_SHIFTS := ["cut", "rot", "fuse", "paint", "mix", "evo"]  ## What Longer shifts sped up in older saves.
 
 var credits := START_CREDITS
 var tour_credits := 0.0              ## Earned since the last new tour.
@@ -191,7 +192,9 @@ func _tune() -> void:
 	var p := planet()
 	factory.belt_speed = 2 * p.get("belt", 1.0) * (1 + 0.2 * upgrades.belt) * _overclock()
 	factory.dig_speed = p.get("dig", 1.0) * (1 + 0.2 * upgrades.ext) * _overclock()
-	factory.machine_speed = p.get("process", 1.0) * (1 + 0.2 * upgrades.proc) * _overclock()
+	for type in Data.MACHINES.size():
+		factory.machine_speeds[type] = p.get("process", 1.0) * (1 + 0.2 * upgrades.get(Data.MACHINES[type].id, 0)) * _overclock()
+	factory.max_layers = layers_unlocked()
 	factory.dye_speed = p.get("dye", 1.0)
 	factory.licences = licences
 
@@ -301,8 +304,35 @@ func has_ore_licence(key: String) -> bool:
 
 
 func licence_unlocked(key: String) -> bool:
-	var first: String = Data.LICENCES[key].get("needs", "")
-	return first == "" or licences.has(first)
+	return licence_lock(key) == ""
+
+
+## What must come before this licence, as text. "" if it is for sale.
+func licence_lock(key: String) -> String:
+	var info: Dictionary = Data.LICENCES[key]
+	var far: int = info.get("planet", 0)
+	if farthest_planet() < far:
+		return "Unlock a new planet first." if far == 1 else "Unlock %s first." % Data.PLANETS[far].name
+	if info.has("needs") and not licences.has(info.needs):
+		return "Needs the %s first." % Data.licence_short_name(info.needs).to_lower().split(" and")[0]
+	return ""
+
+
+## The highest number among the planets you have charted.
+func farthest_planet() -> int:
+	return charted.max()
+
+
+## How many layers the planets you have reached let you stack.
+func layers_unlocked() -> int:
+	var n := 1
+	for id in farthest_planet() + 1:
+		n = maxi(n, Data.PLANETS[id].get("stack", 1))
+	return n
+
+
+func stack_limit(with: Dictionary = licences) -> int:
+	return layers_unlocked() if with.has("stack") else 1
 
 
 func can_buy_licence(key: String) -> bool:
@@ -346,8 +376,16 @@ func upgrade_price(key: String) -> float:
 	return ceilf(Data.UPGRADES[key].cost * pow(Data.UPGRADES[key].growth, upgrades[key]))
 
 
+## Upgrades for a machine wait until you can build it.
+func upgrade_shown(key: String) -> bool:
+	for type in Data.MACHINES.size():
+		if Data.MACHINES[type].id == key:
+			return can_build(type)
+	return true
+
+
 func can_buy_upgrade(key: String) -> bool:
-	return upgrades[key] < Data.UPGRADES[key].max and credits >= upgrade_price(key)
+	return upgrade_shown(key) and upgrades[key] < Data.UPGRADES[key].max and credits >= upgrade_price(key)
 
 
 func buy_upgrade(key: String) -> void:
@@ -417,9 +455,11 @@ func can_chart(id: int) -> bool:
 func travel(id: int) -> void:
 	if id == planet_id:
 		return
+	var news := ""
 	if not charted.has(id):
 		if not can_chart(id):
 			return
+		news = planet_unlocks(id)
 		favor = Data.tenth(favor - Data.PLANETS[id].cost)
 		charted.append(id)
 	_stow()
@@ -427,7 +467,13 @@ func travel(id: int) -> void:
 	planet_id = id
 	_open_planet()
 	save()
-	announced.emit(planet().name, planet().about + " " + planet().rule if is_new else "You are back. The colony kept working.")
+	announced.emit(planet().name, " ".join([planet().about, planet().rule, news]).strip_edges() if is_new else "You are back. The colony kept working.")
+
+
+## What charting this planet opens up, as text. "" if you have been this far.
+func planet_unlocks(id: int) -> String:
+	var news := range(farthest_planet() + 1, id + 1).map(func(i: int) -> String: return Data.PLANETS[i].unlocks)
+	return "Unlocks %s." % " and ".join(news) if news else ""
 
 
 ## Write the floor back into the colony, for saving or leaving.
@@ -615,8 +661,10 @@ func load_text(text: String) -> bool:
 	if licences.has("X") and not s.get("k8"):
 		licences["O"] = true
 	charted = s.get("ch", [0]).map(func(v: float) -> int: return int(v))
+	# One upgrade used to speed up every machine. Its level goes to each of them.
+	var shared: int = s.get("up", {}).get("proc", 0)
 	for k: String in upgrades:
-		upgrades[k] = mini(int(s.get("up", {}).get(k, 0)), Data.UPGRADES[k].max)
+		upgrades[k] = mini(int(s.get("up", {}).get(k, shared if k in OLD_SHIFTS else 0)), Data.UPGRADES[k].max)
 	for k: String in perks:
 		perks[k] = mini(int(s.get("pk", {}).get(k, 0)), Data.PERKS[k].max)
 	shapes_sold = s.get("codex", {})
@@ -629,7 +677,7 @@ func load_text(text: String) -> bool:
 	ui_size = clampf(s.get("ui", 1), 0.7, 1.5)
 	planet_id = clampi(int(s.get("cur", 0)), 0, Data.PLANETS.size() - 1)
 	for id: String in s.pl:
-		colonies[int(id)] = Colony.unpack(s.pl[id])
+		colonies[int(id)] = Colony.unpack(s.pl[id], stack_limit())
 	_open_planet()
 	var gone: float = Time.get_unix_time_from_system() - s.get("t", 0) / 1000.0
 	if s.get("t") and gone > 30:

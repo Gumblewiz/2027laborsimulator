@@ -358,8 +358,6 @@ func _key(event: InputEventKey) -> void:
 	if event.alt_pressed or event.echo and not event.keycode in [KEY_EQUAL, KEY_PLUS, KEY_MINUS]:
 		return
 	match event.keycode:
-		KEY_E when Game.can_build(Data.EVOLVER): toggle_tool(Data.EVOLVER)
-		KEY_L when Game.can_build(Data.LIFT): toggle_tool(Data.LIFT)
 		KEY_R: turn()
 		KEY_X: toggle_tool(REMOVE)
 		KEY_Q:
@@ -370,6 +368,9 @@ func _key(event: InputEventKey) -> void:
 				set_tool(NONE)
 		KEY_EQUAL, KEY_PLUS, KEY_KP_ADD: zoom_step(1.2)
 		KEY_MINUS, KEY_KP_SUBTRACT: zoom_step(1 / 1.2)
+	for type: int in Data.TOOL_KEYS:
+		if event.keycode == OS.find_keycode_from_string(Data.TOOL_KEYS[type]) and Game.can_build(type):
+			toggle_tool(type)
 	if event.keycode >= KEY_0 and event.keycode <= KEY_9:
 		var tools := Data.TOOLBAR.filter(Game.can_build)
 		var i := (event.keycode - KEY_0 + 9) % 10
