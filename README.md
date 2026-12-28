@@ -5,6 +5,12 @@ It is a Godot 4 project, converted from the web version.
 
 ## Play it
 
+Download the game from the [latest release](https://github.com/Gumblewiz/2027laborsimulator/releases/latest):
+`TributeFactory-Windows.zip` or `TributeFactory-Linux.zip`. Unpack it and run the game inside.
+You don't need Godot.
+
+## Open it in Godot
+
 1. Get [Godot](https://godotengine.org/download) 4.7 or newer (the standard version, not .NET).
 2. On this page, press the green **Code** button, choose **Download ZIP**, and unpack it.
 3. Open Godot, choose **Import**, and pick `project.godot` from the unpacked folder.
@@ -32,4 +38,6 @@ It is a Godot 4 project, converted from the web version.
   `art/machines/<id>_0.png` to `_3.png`, one for each direction.
 - The game saves to `user://save.json`. In the editor, Project > Open User Data Folder shows it.
 - Save codes from the web version load under Help > Save code.
+- To make new downloads: Project > Export, pick Windows or Linux, then Export Project. The first time,
+  Godot asks to download its export templates. Zip the result and add it to a new release on GitHub.
 - The fonts are Saira and Saira Stencil One, under the Open Font License in `fonts/`.
