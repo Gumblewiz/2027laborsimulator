@@ -249,6 +249,7 @@ func complete(o: OrderBook.Order) -> void:
 	if not extra and not repeat:
 		extra = " " + Data.REWARD_LINES[c.orders_filled % Data.REWARD_LINES.size()]
 	text += extra
+	book.rotate_new_looks()
 	book.fill(o.code)
 	if not book.pays(o):
 		text += " They will not ask for this shape again."
@@ -448,7 +449,7 @@ func _open_planet() -> void:
 		colonies[planet_id] = c
 	colony = colonies[planet_id]
 	map = PlanetMap.new()
-	map.generate(planet_id, tour, colony.base, colony.owned, colony.cleared)
+	map.generate(planet_id, tour, colony.base, colony.owned, colony.cleared, colony.old_land)
 	factory = Factory.new(map)
 	factory.delivered.connect(_sell)
 	for m: Array in colony.machines:

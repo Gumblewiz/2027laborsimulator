@@ -1,7 +1,7 @@
 class_name SeededRandom
 extends RefCounted
 ## A small random generator (mulberry32). The same seed always gives the same planet,
-## and the same planet as the web version of the game.
+## and the same terrain as the web version of the game.
 
 var _s: int
 

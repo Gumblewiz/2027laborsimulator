@@ -171,6 +171,10 @@ func fill(last_code := "") -> void:
 		return pays(o) > 0 and needs(o, able) != "?"))
 	if c.orders.is_empty() and c.orders_filled == 0 and not _is_spent(raw):
 		c.orders.append(_write(raw))
+	# Now and then, one that needs a new shape or colour.
+	var waits := c.orders.map(func(o: Order) -> String: return needs(o, able))
+	if _makeable(able) > 0 and randf() < Data.NEW_LOOK_CHANCE and not waits.any(_is_new_look):
+		_add_locked(licences_within_reach().filter(_is_new_look), able, wide, 1)
 	# A second possible order, but only if it is a new shape.
 	while c.orders.size() < Data.OPEN_ORDERS and _makeable(able) < 2 and _add_easy(able, last_code, _makeable(able) > 0):
 		pass
@@ -178,19 +182,43 @@ func fill(last_code := "") -> void:
 		_add_far(able, wide)
 	var used := c.orders.map(func(o: Order) -> String: return needs(o, able))
 	var next := licences_within_reach().filter(func(k: String) -> bool: return not used.has(k))
-	while c.orders.size() < Data.OPEN_ORDERS and not next.is_empty():
-		var k := _pick_cheap(next)
-		next.erase(k)
-		var o := _draft(ability(_with(k), "wide"), _codes(), func(x: String) -> bool: return not can_make(wide, x))
-		if o:
-			c.orders.append(o)
-			if c.orders.size() == Data.OPEN_ORDERS - 1:
-				_add_far(able, wide)
+	var others := next.filter(func(k: String) -> bool: return not _is_new_look(k))
+	_add_locked(next if _makeable(able) == 0 else others, able, wide)
 	_add_far(able, wide)
 	while c.orders.size() < Data.OPEN_ORDERS and _add_easy(able, last_code, false):
 		pass
+	# Still short: a second order for the same licence, and only then a new shape or colour.
+	_add_locked(licences_within_reach().filter(func(k: String) -> bool: return not _is_new_look(k)), able, wide)
+	_add_locked(next, able, wide)
 	if c.orders.is_empty():
 		c.orders.append(_write(raw))
+
+
+func _is_new_look(key: String) -> bool:
+	return Data.LICENCES.has(key) and Data.LICENCES[key].group != "machine"
+
+
+## Sometimes withdraw an untouched order for a new shape or colour, so that it does not hold its place for ever.
+func rotate_new_looks() -> void:
+	var able := ability()
+	Game.colony.orders.assign(Game.colony.orders.filter(func(o: Order) -> bool:
+		return o.delivered > 0 or not _is_new_look(needs(o, able)) or randf() >= Data.NEW_LOOK_LEAVES))
+
+
+## Add orders that are one of these licences away, one for each,
+## until the list is full or there are enough.
+func _add_locked(keys: Array, able: Ability, wide: Ability, most := Data.OPEN_ORDERS) -> void:
+	var orders := Game.colony.orders
+	var left := keys.duplicate()
+	while most > 0 and orders.size() < Data.OPEN_ORDERS and not left.is_empty():
+		var k := _pick_cheap(left)
+		left.erase(k)
+		var o := _draft(ability(_with(k), "wide"), _codes(), func(x: String) -> bool: return not can_make(wide, x))
+		if o:
+			orders.append(o)
+			most -= 1
+			if orders.size() == Data.OPEN_ORDERS - 1:
+				_add_far(able, wide)
 
 
 func _codes() -> Array:
@@ -240,43 +268,51 @@ func _late(list: Array) -> String:
 	return list[list.size() - 1 - int(list.size() * pow(randf(), 1.4))]
 
 
-func _random_part(a: Ability) -> String:
+func _random_part(a: Ability, colors: Array[String]) -> String:
 	var kind := _late(a.kinds)
-	if a.colors.is_empty() or (Game.colony.clearance == 0 and randf() < 0.3):
+	if colors.is_empty() or (Game.colony.clearance == 0 and randf() < 0.3):
 		return kind + "u"
-	return kind + _late(a.colors)
+	return kind + _late(colors)
 
 
 func _random_layer(a: Ability) -> String:
-	var p := _random_part(a)
+	var colors := a.colors
+	if randf() < Data.BASIC_COLORS_CHANCE:
+		colors = colors.filter(func(c: String) -> bool: return not Data.MIX_RECIPE.has(c))
+	var p := _random_part(a, colors)
 	var q := p
 	var s := p
 	for i in 6:
 		if q == p:
-			q = _random_part(a)
+			q = _random_part(a, colors)
 	for i in 6:
 		if s == p or s == q:
-			s = _random_part(a)
+			s = _random_part(a, colors)
 	const N := "--"
-	var options := [[p, p, p, p]]
+	var halves := []
+	var quarters := []
 	if a.licences.has("cut"):
-		options.append([p, p, N, N] if randf() < 0.5 else [N, N, p, p])
+		halves.append([p, p, N, N] if randf() < 0.5 else [N, N, p, p])
 		if a.licences.has("rot"):
-			options.append([N, p, p, N] if randf() < 0.5 else [p, N, N, p])
+			halves.append([N, p, p, N] if randf() < 0.5 else [p, N, N, p])
 			var one := [N, N, N, N]
 			one[randi() % 4] = p
-			options.append(one)
+			quarters.append(one)
 		if a.licences.has("fuse"):
-			options.append([p, p, q, q])
+			halves.append([p, p, q, q])
 			if a.licences.has("rot"):
 				var z := randi() % 4
 				var odd := [p, p, p, p]
 				var gap := [p, p, p, p]
 				odd[z] = q
 				gap[z] = N
-				options.append_array([[p, q, q, p], odd, gap, [p, q, p, q],
+				halves.append([p, q, q, p])
+				quarters.append_array([odd, gap, [p, q, p, q],
 					[p, p, q, s] if z % 2 else [p, q, q, s], [p, q, s, p if z % 2 else q]])
-	return "".join(options.pick_random())
+	if randi() % (1 + halves.size() + quarters.size()) == 0:
+		return Shapes.whole(p)
+	var use_halves := quarters.is_empty() or randf() < Data.HALVES_CHANCE
+	return "".join((halves if use_halves else quarters).pick_random())
 
 
 ## Dream up an order this ability can make. test, if given, must accept it.

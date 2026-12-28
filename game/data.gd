@@ -84,10 +84,14 @@ const FOOTPRINTS := {
 ## The order of the buttons in the toolbar.
 const TOOLBAR := [BELT, EXTRACTOR, CROSSING, SPLITTER, CUTTER, VOID, ROTATOR, FUSER, PAINTER, MIXER, EVOLVER, LIFT]
 
+# --- Ore ---------------------------------------------------------------------
+const NODE_SIZE := [1.3, 1.9]     ## Smallest and largest radius of an ore node, in tiles.
+const SECOND_NODE_CHANCE := 0.45  ## Every land square has one node. This many have two.
+
 # --- Planets -----------------------------------------------------------------
 ## cost is favor, rank is how many clearance raises you need. The multipliers after
 ## that are optional: pay, dig, belt, process, dye, price. "shapes" can be dug beside the ship.
-## "more" are extra shapes laid out last, so adding one does not move the ore in saved games.
+## "more" can only be dug on other squares.
 const PLANETS := [
 	{"name": "Ashfields", "shapes": "CS", "more": "TX", "dyes": "rb", "cost": 0, "rank": 0, "pay": 1.0,
 		"about": "Colony 7. Ash, scrap and a river of sludge.", "rule": "No special conditions."},
@@ -171,6 +175,10 @@ const PERKS := {
 # --- The overlords -----------------------------------------------------------
 const OVERLORDS := ["Overlord Zub", "Vizier Quellith", "Ib and Ob", "Auditor Mnemm"]
 const OPEN_ORDERS := 3
+const NEW_LOOK_CHANCE := 0.2      ## How often a new order needs a shape or colour licence you do not have.
+const NEW_LOOK_LEAVES := 0.4      ## How often such an order is withdrawn when you fill another one.
+const HALVES_CHANCE := 0.75       ## Of the orders for cut shapes, how many use halves and not quarters.
+const BASIC_COLORS_CHANCE := 0.85 ## How many coloured orders stick to red, yellow and blue.
 const REPEAT_PAY := 0.6           ## Favor for a shape they already had, compared to last time.
 
 ## Who says it, which shapes it fits (a regular expression on the shape code), and the line.
