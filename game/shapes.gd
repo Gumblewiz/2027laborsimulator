@@ -184,7 +184,7 @@ static func _layer_name(layer: String) -> String:
 
 static func name_of(code: String) -> String:
 	if is_dye(code):
-		return Data.COLOR_NAMES[code[1]] + " dye"
+		return Data.COLOR_NAMES[code[1]] + " ink"
 	var names := PackedStringArray()
 	for l in layers(code):
 		names.append(_layer_name(l))
@@ -195,7 +195,7 @@ static func name_of(code: String) -> String:
 	return text.replace(" a o", " an o").replace(" a e", " an e")
 
 
-## What a deposit holds, such as "circles" or "red dye".
+## What a deposit holds, such as "moon runes" or "red ink".
 static func ore_name(code: String) -> String:
 	return name_of(code) if is_dye(code) else Data.KIND_NAMES[code[0]] + "s"
 
@@ -247,7 +247,7 @@ class _Recipe:
 		return list
 
 	func nest(bottom: String, top: String) -> String:
-		return add(Data.STACKER, "Stack, with the smaller shape in the short arm", Shapes.stack(bottom, top))
+		return add(Data.STACKER, "Stack, with the smaller rune in the short arm", Shapes.stack(bottom, top))
 
 	func add(machine: int, text: String, out: String) -> String:
 		for s in list:
@@ -261,15 +261,15 @@ class _Recipe:
 			var pair: Array = Data.MIX_RECIPE[k]
 			dye(pair[0])
 			dye(pair[1])
-			add(Data.MIXER, "Mix %s and %s dye" % [Data.COLOR_NAMES[pair[0]], Data.COLOR_NAMES[pair[1]]], "*" + k)
+			add(Data.MIXER, "Mix %s and %s ink" % [Data.COLOR_NAMES[pair[0]], Data.COLOR_NAMES[pair[1]]], "*" + k)
 		else:
-			add(Data.EXTRACTOR, "Dig %s dye" % Data.COLOR_NAMES[k], "*" + k)
+			add(Data.EXTRACTOR, "Dig %s ink" % Data.COLOR_NAMES[k], "*" + k)
 
 	func full(part: String) -> void:
 		var raw: String = Data.EVOLVES_FROM.get(part[0], part[0])
 		add(Data.EXTRACTOR, "Dig %ss" % Data.KIND_NAMES[raw], Shapes.whole(raw + "u"))
 		if raw != part[0]:
-			add(Data.EVOLVER, "Evolve into %ss" % Data.KIND_NAMES[part[0]], Shapes.whole(part[0] + "u"))
+			add(Data.EVOLVER, "Enchant into %ss" % Data.KIND_NAMES[part[0]], Shapes.whole(part[0] + "u"))
 		if part[1] != "u":
 			dye(part[1])
 			add(Data.PAINTER, "Paint them %s" % Data.COLOR_NAMES[part[1]], Shapes.whole(part))
@@ -281,13 +281,13 @@ class _Recipe:
 		return s
 
 	func join(a: String, b: String) -> String:
-		return add(Data.FUSER, "Fuse the pieces together", Shapes.fuse(a, b))
+		return add(Data.FUSER, "Join the pieces together", Shapes.fuse(a, b))
 
 	func cut_keep(side: String, part: String, mask: String) -> String:
 		return add(Data.CUTTER, "Cut, keep the %s piece" % side, masked(part, mask))
 
 	func turned(part: String, mask: String) -> String:
-		return add(Data.ROTATOR, "Rotate once", masked(part, mask))
+		return add(Data.ROTATOR, "Turn once", masked(part, mask))
 
 	## Make only some quarters of a part.
 	func piece(part: String, mask: String) -> String:

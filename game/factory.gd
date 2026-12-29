@@ -1,30 +1,38 @@
 class_name Factory
 extends RefCounted
-## The factory floor: what stands where, and how shapes move through it.
+## The rune works: what stands where, how goblins walk the paths, and what the benches make.
+##
+## Goblins never leave their loop. On every tile they look around once: with a rune in hand they
+## give it to a bench or the tower beside them, and with empty hands they take what a bench has ready.
 
 signal delivered(code: String)
 
 const N := Data.SIZE
-const GAP := 1.0 / Data.BELT_SLOTS   ## The least distance between two shapes on a belt.
+const GAP := 1.0 / Data.BELT_SLOTS   ## The least distance between two goblins on a path.
 const EPS := 1e-6
 const FAR := 9.0
+const MUSTER_EVERY := 0.5            ## Seconds between counting heads.
 
 var map: PlanetMap
 var grid: Array = []                 ## The Machine on each tile, or null.
-var machines: Array[Machine] = []    ## Downstream first once sorted, so queues move without gaps.
+var machines: Array[Machine] = []    ## Downstream first once sorted, so lines move without gaps.
 var counts := {}                     ## How many of each type stand here.
 var version := 0                     ## Goes up whenever something is built or removed.
 var time := 0.0
 
 # Set by Game whenever upgrades or the planet change.
-var belt_speed := 2.0
+var walk_speed := 2.0               ## Tiles a second with a rune. Empty hands go faster.
+var crew := 0.5                      ## Goblins for each path tile.
 var machine_speeds: Array[float] = []  ## One for each type in Data.MACHINES.
 var dig_speed := 1.0
 var dye_speed := 1.0
-var max_layers := 1                  ## How high the stacker may go.
+var max_layers := 1                  ## How high the stacking bench may go.
 var licences := {}
 
+var loops: Array[Machine.Loop] = []
+
 var _dirty := true
+var _since_muster := 0.0
 
 
 func _init(planet_map: PlanetMap) -> void:
@@ -40,6 +48,9 @@ func dispose() -> void:
 		m.forget()
 	machines.clear()
 	grid.clear()
+	for l in loops:
+		l.tiles.clear()
+	loops.clear()
 
 
 func at(x: int, y: int) -> Machine:
@@ -75,6 +86,17 @@ func remove(m: Machine) -> void:
 func turn(m: Machine, dir: int) -> void:
 	m.turn_to(dir)
 	touch()
+
+
+## Work out loops and order after a change, if that has not been done yet.
+func settle() -> void:
+	if _dirty:
+		_sort()
+
+
+## Where a path that does not loop breaks off.
+func is_loose_end(m: Machine) -> bool:
+	return m.is_path() and not m.loop and not m.loop2 and (m.sources.is_empty() or _steps_from(m, m.dir).is_empty())
 
 
 func touch() -> void:
@@ -126,16 +148,169 @@ func _sort() -> void:
 				stack.append([next, 0])
 	machines = sorted
 	for m in machines:
-		if m.type == Data.CROSSING:
-			m.sources = _sources(m, [0, 1, 2, 3])
-		elif m.type == Data.BELT:
-			var l := (m.dir + 1) % 4
-			var r := (m.dir + 3) % 4
-			m.sources = _sources(m, [m.dir, l, r])
-			var back := m.sources.any(func(s: Machine.Source) -> bool: return s.dir == m.dir)
-			m.bend = 0
-			if not back and m.sources.size() == 1:
-				m.bend = 1 if m.sources[0].dir == l else 3
+		if not m.is_path():
+			continue
+		match m.type:
+			Data.CROSSING: m.sources = _sources(m, [0, 1, 2, 3])
+			Data.BELT: m.sources = _sources(m, [m.dir, (m.dir + 1) % 4, (m.dir + 3) % 4])
+			_: m.sources = _sources(m, [m.dir])
+		m.joins = 0
+		for p in m.outputs:
+			m.joins |= 1 << p.dir
+		for src in m.sources:
+			m.joins |= 1 << ((src.dir + 2) % 4)
+	_find_loops()
+	_muster(true)
+
+
+# --- Loops -------------------------------------------------------------------
+
+## Where a goblin can step from a path tile, as [Machine, direction] pairs.
+func _steps_from(m: Machine, dir: int) -> Array:
+	if m.lift_to:
+		return [[m.lift_to, m.dir]]
+	var out := []
+	for d: int in [dir] if m.type == Data.CROSSING else m.outputs.map(func(p: Machine.Port) -> int: return p.dir):
+		var next := at(m.x + Data.DX[d], m.y + Data.DY[d])
+		if next and _lets_in(next, d):
+			out.append([next, d])
+	return out
+
+
+## Can a goblin walk onto this tile, going this way?
+func _lets_in(m: Machine, dir: int) -> bool:
+	match m.type:
+		Data.BELT: return (dir - m.dir + 4) % 4 != 2
+		Data.CROSSING: return true
+		Data.SPLITTER, Data.LIFT: return dir == m.dir
+	return false
+
+
+## Group the tiles from which you can walk away and come back (Tarjan's algorithm, without recursion).
+## All other tiles get no loop, and goblins keep off them.
+func _find_loops() -> void:
+	for l in loops:
+		l.tiles.clear()
+	loops.clear()
+	var nodes := []
+	var number := {}                 # Machine to its first node. Footbridges have four, one for each direction.
+	for m in machines:
+		if m.is_path():
+			m.loop = null
+			m.loop2 = null
+			number[m] = nodes.size()
+			if m.type == Data.CROSSING:
+				for d in 4:
+					nodes.append([m, d])
+			else:
+				nodes.append([m, m.dir])
+	var next := []
+	for n: Array in nodes:
+		next.append(_steps_from(n[0], n[1]).map(func(s: Array) -> int:
+			return number[s[0]] + (s[1] if s[0].type == Data.CROSSING else 0)))
+	var index := PackedInt32Array()
+	var low := PackedInt32Array()
+	var waiting := PackedByteArray()
+	index.resize(nodes.size())
+	index.fill(-1)
+	low.resize(nodes.size())
+	waiting.resize(nodes.size())
+	var count := 0
+	var pile: Array[int] = []
+	for start in nodes.size():
+		if index[start] >= 0:
+			continue
+		var walk := [[start, 0]]
+		while not walk.is_empty():
+			var top: Array = walk[-1]
+			var n: int = top[0]
+			if top[1] == 0 and index[n] < 0:
+				index[n] = count
+				low[n] = count
+				count += 1
+				pile.append(n)
+				waiting[n] = 1
+			if top[1] < next[n].size():
+				var to: int = next[n][top[1]]
+				top[1] += 1
+				if index[to] < 0:
+					walk.append([to, 0])
+				elif waiting[to]:
+					low[n] = mini(low[n], index[to])
+				continue
+			walk.pop_back()
+			if not walk.is_empty():
+				low[walk[-1][0]] = mini(low[walk[-1][0]], low[n])
+			if low[n] != index[n]:
+				continue
+			var group: Array[int] = []
+			while true:
+				var other: int = pile.pop_back()
+				waiting[other] = 0
+				group.append(other)
+				if other == n:
+					break
+			if group.size() > 1:
+				_add_loop(group.map(func(i: int) -> Array: return nodes[i]))
+
+
+func _add_loop(tiles: Array) -> void:
+	var l := Machine.Loop.new()
+	l.tiles = tiles
+	for t: Array in tiles:
+		if t[0].type == Data.CROSSING and t[1] % 2:
+			t[0].loop2 = l
+		else:
+			t[0].loop = l
+		for d in 4:
+			var x: int = t[0].x + Data.DX[d]
+			var y: int = t[0].y + Data.DY[d]
+			var bench := at(x, y)
+			if bench and not bench.is_path() and bench.type != Data.EXTRACTOR:
+				l.has_bench = l.has_bench or bench.outputs.any(func(p: Machine.Port) -> bool:
+					return p.x == x and p.y == y and p.dir == (d + 2) % 4)
+	loops.append(l)
+
+
+## Send home goblins who lost their loop, and call up new ones where they are missing.
+## at_once fills a new loop straight away. Otherwise they turn up a few at a time.
+func _muster(at_once := false) -> void:
+	for m in machines:
+		if m.is_path():
+			if not m.loop:
+				m.queue.clear()
+				m.cable.clear()
+			if not m.loop2:
+				m.queue2.clear()
+	for l in loops:
+		l.wanted = maxi(1, roundi(l.tiles.size() * crew))
+		l.walking = 0
+		l.laden = 0
+		for t: Array in l.tiles:
+			for g: Machine.Goblin in t[0].line(t[1]) + t[0].cable:
+				l.walking += 1
+				l.laden += 1 if g.code else 0
+		var missing := l.wanted - l.walking
+		var most := missing if at_once else mini(missing, 1 + l.tiles.size() / 16)
+		var spots := l.tiles.size() if missing > 0 else 0
+		var offset := 0 if at_once else randi() % l.tiles.size()
+		for i in spots:
+			if most <= 0:
+				break
+			# Spread them out: go round in steps as long as the space between two goblins.
+			var stride := maxi(1, l.tiles.size() / l.wanted)
+			var t: Array = l.tiles[(offset + i * stride + i * stride / l.tiles.size()) % l.tiles.size()]
+			var line: Array[Machine.Goblin] = t[0].line(t[1])
+			if line.is_empty() or (line.size() < Data.BELT_SLOTS and line[-1].progress > GAP + 0.1):
+				line.append(Machine.Goblin.new(0.05, t[1]))
+				l.walking += 1
+				most -= 1
+		for t: Array in l.tiles if missing < 0 else []:
+			var line: Array[Machine.Goblin] = t[0].line(t[1])
+			for g in line.duplicate():
+				if l.walking > l.wanted and g.code == "":
+					line.erase(g)
+					l.walking -= 1
 
 
 func _link_lift(m: Machine) -> void:
@@ -157,7 +332,7 @@ func _sources(m: Machine, dirs: Array) -> Array[Machine.Source]:
 		var x := m.x - Data.DX[d]
 		var y := m.y - Data.DY[d]
 		var other := at(x, y)
-		if not other:
+		if not other or not other.is_path():
 			continue
 		for p in other.outputs:
 			if p.x == x and p.y == y and p.dir == d and not other.lift_to:
@@ -171,19 +346,23 @@ func _sources(m: Machine, dirs: Array) -> Array[Machine.Source]:
 	return out
 
 
-# --- Handing shapes over -----------------------------------------------------
+# --- Handing runes over ------------------------------------------------------
 
-func _push(queue: Array[Machine.Item], code: String, dir: int, progress: float) -> bool:
-	if not queue.is_empty():
-		var last := queue[-1]
-		if queue.size() >= Data.BELT_SLOTS or last.progress < GAP - EPS:
+## Put a goblin at the back of a line, if there is room for it.
+func _push(line: Array[Machine.Goblin], g: Machine.Goblin, dir: int, progress: float) -> bool:
+	if not line.is_empty():
+		var last := line[-1]
+		if line.size() >= Data.BELT_SLOTS or last.progress < GAP - EPS:
 			return false
 		progress = minf(progress, last.progress - GAP)
-	queue.append(Machine.Item.new(code, maxf(0, progress), dir))
+	g.progress = maxf(0, progress)
+	g.dir = dir
+	g.traded = false
+	line.append(g)
 	return true
 
 
-## Which input of a machine takes this shape arriving at tile x, y. -1 if none.
+## Which input of a bench takes this rune when it comes to tile x, y. -1 if none.
 func _slot(m: Machine, x: int, y: int, code: String, dir: int) -> int:
 	var i := -1
 	for k in m.inputs.size():
@@ -196,7 +375,7 @@ func _slot(m: Machine, x: int, y: int, code: String, dir: int) -> int:
 	var wants_dye := m.type == Data.MIXER or (m.type == Data.PAINTER and i == 1)
 	if Shapes.is_dye(code) != wants_dye:
 		return -1
-	if m.type == Data.EVOLVER and not can_evolve(code):
+	if _is_pointless(m, code):
 		return -1
 	var slot: Array = m.slots[i]
 	if slot.size() > 1:
@@ -225,6 +404,15 @@ func _slot(m: Machine, x: int, y: int, code: String, dir: int) -> int:
 	return i
 
 
+## Goblins pass benches again and again, so a bench turns down whatever it would not change.
+func _is_pointless(m: Machine, code: String) -> bool:
+	match m.type:
+		Data.EVOLVER: return not can_evolve(code) or Shapes.evolve(code) == code
+		Data.CUTTER: return Shapes.cut(code).has("")
+		Data.PAINTER: return not Shapes.is_dye(code) and not m.slots[1].is_empty() and Shapes.paint(code, m.slots[1][0][1]) == code
+	return false
+
+
 func can_evolve(code: String) -> bool:
 	for k: String in Data.EVOLVES_TO:
 		if k != "C" and code.contains(k) and not licences.has(Data.EVOLVES_TO[k]):
@@ -232,48 +420,19 @@ func can_evolve(code: String) -> bool:
 	return true
 
 
-## Try to hand a shape to whatever is one step on. over is how far it has already gone past the edge.
-func _give(code: String, dir: int, over: float, from_x: int, from_y: int) -> bool:
-	var x := from_x + Data.DX[dir]
-	var y := from_y + Data.DY[dir]
+## Hand something to the tower or a bench on this tile. Paths do not take things: goblins fetch them.
+func _give(code: String, dir: int, x: int, y: int) -> bool:
 	if not PlanetMap.inside(x, y):
 		return false
 	if PlanetMap.is_ship(x, y):
 		delivered.emit(code)
 		return true
 	var m: Machine = grid[y * N + x]
-	if not m:
+	if not m or m.is_path():
 		return false
-	var turn_by := (dir - m.dir + 4) % 4
-	match m.type:
-		Data.BELT:
-			if turn_by == 2:
-				return false
-			if m.last_dir == dir:  # Feeders take turns.
-				for s in m.sources:
-					if s.dir != dir and _is_waiting(s):
-						return false
-			if not _push(m.queue, code, dir, over):
-				return false
-			m.last_dir = dir
-			return true
-		Data.CROSSING:
-			# One shape on the tile, and whoever went last yields to anyone else who could go.
-			if not m.queue.is_empty() or not m.queue2.is_empty() or not _fits(m, code, dir):
-				return false
-			if m.last_dir == dir:
-				for s in m.sources:
-					if s.dir != dir:
-						var front := _front(s)
-						if front and _fits(m, front, s.dir):
-							return false
-			m.last_dir = dir
-			return _push(m.queue2 if dir % 2 else m.queue, code, dir, over)
-		Data.SPLITTER, Data.LIFT:
-			return turn_by == 0 and _push(m.queue, code, dir, over)
-		Data.VOID:
-			m.pulse = 1
-			return true
+	if m.type == Data.VOID:
+		m.pulse = 1
+		return true
 	var i := _slot(m, x, y, code, dir)
 	if i < 0:
 		return false
@@ -281,119 +440,137 @@ func _give(code: String, dir: int, over: float, from_x: int, from_y: int) -> boo
 	return true
 
 
-func _ready_at(s: Machine.Source) -> String:
-	for r in s.machine.ready:
-		if r[1].dir == s.dir and r[1].x == s.x and r[1].y == s.y:
-			return r[0]
-	return ""
+## A goblin looks around once on every tile. Benches come before the tower.
+func _trade(m: Machine, g: Machine.Goblin) -> void:
+	g.traded = true
+	var loop := m.loop_for(g.dir)
+	if g.code:
+		var tower := -1
+		for d in 4:
+			var x := m.x + Data.DX[d]
+			var y := m.y + Data.DY[d]
+			if PlanetMap.is_ship(x, y):
+				tower = d
+			elif _give(g.code, d, x, y):
+				g.code = ""
+				loop.laden -= 1
+				break
+		if g.code and tower >= 0 and _give(g.code, tower, m.x + Data.DX[tower], m.y + Data.DY[tower]):
+			g.code = ""
+			loop.laden -= 1
+	if g.code:
+		return
+	# Keep some hands free, or pits would fill them all and nobody could clear the benches.
+	var no_pits := loop.has_bench and loop.laden >= maxi(1, floori(loop.walking * Data.PIT_SHARE))
+	for d in 4:
+		var x := m.x + Data.DX[d]
+		var y := m.y + Data.DY[d]
+		var bench := at(x, y)
+		if not bench or bench.ready.is_empty() or (no_pits and bench.type == Data.EXTRACTOR):
+			continue
+		for r in bench.ready:
+			var p: Machine.Port = r[1]
+			if p.x == x and p.y == y and p.dir == (d + 2) % 4:
+				g.code = r[0]
+				loop.laden += 1
+				bench.ready.erase(r)
+				return
 
 
-func _source_queue(s: Machine.Source) -> Array[Machine.Item]:
-	return s.machine.queue2 if s.machine.type == Data.CROSSING and s.dir % 2 else s.machine.queue
+## Let a goblin step onto the next tile, if that belongs to its loop. over is how far it is past the edge.
+func _walk(g: Machine.Goblin, dir: int, over: float, from: Machine, loop: Machine.Loop) -> bool:
+	var m := at(from.x + Data.DX[dir], from.y + Data.DY[dir])
+	if not m or not m.is_path() or not _lets_in(m, dir) or m.loop_for(dir) != loop:
+		return false
+	if m.type == Data.BELT and m.last_dir == dir:  # Side paths take turns.
+		for s in m.sources:
+			if s.dir != dir and _is_waiting(s):
+				return false
+	if not _push(m.line(dir), g, dir, over):
+		return false
+	m.last_dir = dir
+	return true
 
 
 func _is_waiting(s: Machine.Source) -> bool:
-	if _ready_at(s):
-		return true
-	var q := _source_queue(s)
-	return not q.is_empty() and (s.machine.held or q[0].progress >= 0.9) \
-			and (s.machine.type != Data.CROSSING or q[0].dir == s.dir)
+	var line := s.machine.line(s.dir)
+	return not line.is_empty() and line[0].progress >= 0.9
 
 
-func _front(s: Machine.Source) -> String:
-	var r := _ready_at(s)
-	if r:
-		return r
-	return _source_queue(s)[0].code if _is_waiting(s) else ""
-
-
-## Could this shape leave a crossing in this direction? Keeps a jam on one line from blocking the other.
-func _fits(from: Machine, code: String, dir: int) -> bool:
-	var x := from.x + Data.DX[dir]
-	var y := from.y + Data.DY[dir]
-	if not PlanetMap.inside(x, y):
-		return false
-	if PlanetMap.is_ship(x, y):
-		return true
-	var m: Machine = grid[y * N + x]
-	if not m:
-		return false
-	var turn_by := (dir - m.dir + 4) % 4
-	match m.type:
-		Data.BELT: return turn_by != 2 and not (m.queue.size() >= Data.BELT_SLOTS and m.jammed)
-		Data.SPLITTER, Data.LIFT: return turn_by == 0 and m.queue.size() < Data.BELT_SLOTS
-		Data.CROSSING: return m.queue.is_empty() and m.queue2.is_empty()
-		Data.VOID: return true
-	return _slot(m, x, y, code, dir) >= 0
-
-
-## How far the front shape may travel without touching the last shape on the next tile.
+## How far the front goblin may go without bumping into the last one on the next tile.
 func _room(from: Machine, dir: int) -> float:
-	var x := from.x + Data.DX[dir]
-	var y := from.y + Data.DY[dir]
-	if not PlanetMap.inside(x, y):
+	var m := at(from.x + Data.DX[dir], from.y + Data.DY[dir])
+	if not m or not m.is_path():
 		return FAR
-	var m: Machine = grid[y * N + x]
-	if not m:
+	var line := m.line(dir)
+	if line.is_empty():
 		return FAR
-	if m.type == Data.CROSSING:
-		return FAR if m.queue.is_empty() and m.queue2.is_empty() else 1.0
-	if m.queue.is_empty():
-		return FAR
-	var last := m.queue[-1].progress
-	var limit := 1 + maxf(0, last - GAP + (0.0 if m.queue.size() >= Data.BELT_SLOTS else EPS))
+	var last := line[-1].progress
+	var limit := 1 + maxf(0, last - GAP + (0.0 if line.size() >= Data.BELT_SLOTS else EPS))
 	return limit - (GAP - last if last < GAP - EPS else 0.0)
 
 
 # --- Moving ------------------------------------------------------------------
 
-## Move everything in a queue, and pass on what reaches the front edge.
-func _run(m: Machine, queue: Array[Machine.Item], distance: float, limit := FAR) -> void:
-	for i in queue.size():
-		var item := queue[i]
+func _pace(g: Machine.Goblin, distance: float) -> float:
+	return distance if g.code else distance * Data.SCURRY
+
+
+## Move a line of goblins, let them trade, and pass on whoever reaches the front edge.
+func _run(m: Machine, line: Array[Machine.Goblin], distance: float, limit := FAR) -> void:
+	for i in line.size():
+		var g := line[i]
 		if i == 0:
-			item.progress = minf(item.progress + distance, maxf(limit, item.progress))
+			g.progress = minf(g.progress + _pace(g, distance), maxf(limit, g.progress))
 		else:
-			item.progress = maxf(item.progress, minf(minf(item.progress + distance, FAR), queue[i - 1].progress - GAP))
-	while not queue.is_empty() and queue[0].progress >= 1:
-		if _pass_on(m, queue[0], queue[0].progress - 1):
-			queue.pop_front()
+			g.progress = maxf(g.progress, minf(g.progress + _pace(g, distance), line[i - 1].progress - GAP))
+		if g.progress >= 0.5 and not g.traded:
+			_trade(m, g)
+	while not line.is_empty() and line[0].progress >= 1:
+		if _pass_on(m, line[0], line[0].progress - 1):
+			line.pop_front()
 			continue
-		queue[0].progress = 1
-		for i in range(1, queue.size()):
-			queue[i].progress = minf(queue[i].progress, queue[i - 1].progress - GAP)
+		line[0].progress = 1
+		for i in range(1, line.size()):
+			line[i].progress = minf(line[i].progress, line[i - 1].progress - GAP)
 		break
 
 
-func _pass_on(m: Machine, item: Machine.Item, over: float) -> bool:
+func _pass_on(m: Machine, g: Machine.Goblin, over: float) -> bool:
 	match m.type:
 		Data.CROSSING:
-			return _give(item.code, item.dir, over, m.x, m.y)
+			return _walk(g, g.dir, over, m, m.loop_for(g.dir))
 		Data.SPLITTER:
 			for k in 3:
 				var j := (m.next_out + k) % 3
-				if _give(item.code, m.outputs[j].dir, over, m.x, m.y):
+				if _walk(g, m.outputs[j].dir, over, m, m.loop):
 					m.next_out = (j + 1) % 3
 					return true
 			return false
 		Data.LIFT:
 			if m.lift_to:
-				var p := minf(over, m.lift_span)
-				if not m.cable.is_empty():
-					var last := m.cable[-1].progress
-					if last < GAP - EPS:
-						return false
-					p = minf(over, last - GAP)
-				m.cable.append(Machine.Item.new(item.code, maxf(0, p), m.dir))
-				return true
-	return _give(item.code, m.dir, over, m.x, m.y)
+				return _hang(m, g, over)
+	return _walk(g, m.dir, over, m, m.loop)
+
+
+func _hang(m: Machine, g: Machine.Goblin, over: float) -> bool:
+	var p := minf(over, m.lift_span)
+	if not m.cable.is_empty():
+		var last := m.cable[-1].progress
+		if last < GAP - EPS:
+			return false
+		p = minf(over, last - GAP)
+	g.progress = maxf(0, p)
+	g.dir = m.dir
+	m.cable.append(g)
+	return true
 
 
 func _run_cable(m: Machine, distance: float) -> void:
 	for i in m.cable.size():
-		m.cable[i].progress = minf(m.cable[i].progress + distance, m.cable[i - 1].progress - GAP if i else float(m.lift_span))
+		m.cable[i].progress = minf(m.cable[i].progress + distance * Data.SCURRY, m.cable[i - 1].progress - GAP if i else float(m.lift_span))
 	while not m.cable.is_empty() and m.cable[0].progress >= m.lift_span - EPS:
-		if not _push(m.lift_to.queue, m.cable[0].code, m.dir, 0):
+		if not _push(m.lift_to.queue, m.cable[0], m.dir, 0):
 			break
 		m.cable.pop_front()
 
@@ -432,6 +609,7 @@ func _run_machine(m: Machine, dt: float) -> void:
 				m.working = work
 				m.is_working = true
 				m.countdown = Data.MACHINES[m.type].time + minf(0, maxf(m.countdown, -0.2))
+				m.job = m.working[0][0] if m.working else ""
 		if m.is_working:
 			var speed := machine_speeds[m.type]
 			if m.type == Data.EXTRACTOR:
@@ -444,49 +622,37 @@ func _run_machine(m: Machine, dt: float) -> void:
 				m.working = []
 				m.is_working = false
 				m.pulse = 1
-	if not m.ready.is_empty():
-		var left := []
-		for r in m.ready:
+	# Hand it straight to a bench or the tower if one stands right there. If not, a goblin has to come by.
+	if m.ready.is_empty():
+		m.waiting = 0
+	else:
+		m.waiting += dt
+		m.ready.assign(m.ready.filter(func(r: Array) -> bool:
 			var p: Machine.Port = r[1]
-			if not _give(r[0], p.dir, 0, p.x, p.y):
-				left.append(r)
-		m.ready = left
+			return not _give(r[0], p.dir, p.x + Data.DX[p.dir], p.y + Data.DY[p.dir])))
 
 
-## Advance the whole floor by dt seconds.
+## Advance everything by dt seconds.
 func step(dt: float) -> void:
 	if _dirty:
 		_sort()
-	var distance := belt_speed * dt
+	_since_muster += dt
+	if _since_muster > MUSTER_EVERY:
+		_since_muster = 0
+		_muster()
+	var distance := walk_speed * dt
 	time += dt
 	for m in machines:
 		if m.pulse > 0:
 			m.pulse = maxf(0, m.pulse - dt * 4)
-		match m.type:
-			Data.BELT:
-				if m.queue.is_empty():
-					m.held = false
-					m.jammed = false
-				else:
-					var before := m.queue[0].progress
-					var limit := _room(m, m.dir)
-					_run(m, m.queue, distance, limit)
-					m.held = not m.queue.is_empty() and m.queue[0].progress >= minf(limit, 1) - 0.02
-					m.jammed = not m.queue.is_empty() and m.queue[0].progress <= before and m.queue[0].progress > 0.45
-			Data.CROSSING:
-				if not m.queue.is_empty():
-					_run(m, m.queue, distance, _room(m, m.queue[0].dir))
-				if not m.queue2.is_empty():
-					_run(m, m.queue2, distance, _room(m, m.queue2[0].dir))
-			Data.SPLITTER:
-				if not m.queue.is_empty():
-					_run(m, m.queue, distance)
-			Data.LIFT:
-				if m.lift_to:
-					_run_cable(m, distance)
-				if not m.queue.is_empty():
-					_run(m, m.queue, distance, FAR if m.lift_to else _room(m, m.dir))
-			Data.VOID:
-				pass
-			_:
-				_run_machine(m, dt)
+		if m.type == Data.VOID:
+			continue
+		if not m.is_path():
+			_run_machine(m, dt)
+			continue
+		if m.lift_to:
+			_run_cable(m, distance)
+		if not m.queue.is_empty():
+			_run(m, m.queue, distance, FAR if m.lift_to or m.type == Data.SPLITTER else _room(m, m.queue[0].dir if m.type == Data.CROSSING else m.dir))
+		if not m.queue2.is_empty():
+			_run(m, m.queue2, distance, _room(m, m.queue2[0].dir))

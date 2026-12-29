@@ -1,8 +1,8 @@
 class_name Colony
 extends RefCounted
-## What the game remembers about one planet you have landed on.
+## What the game remembers about one land you have settled.
 
-var base := "C"                      ## The kind of shape dug beside the ship.
+var base := "C"                      ## The kind of shape dug beside the tower.
 var orders: Array[OrderBook.Order] = []
 var orders_filled := 0
 var clearance := 0                   ## 0 to 4, up one for every four orders.
@@ -10,13 +10,15 @@ var owned: Array = [Data.HOME_SECTOR]
 var cleared: Array = []              ## Tiles where loose rock was removed.
 var old_land: Array = []             ## Squares that keep the ore they had before nodes became small.
 var rates := {}                      ## Shapes a second reaching the ship, by code.
-## Every machine as [type, x, y, dir]. A new colony gets one working line.
+## Every path tile and bench as [type, x, y, dir]. A new land gets one pit and one small loop past the tower.
 var machines: Array = [
-	[Data.EXTRACTOR, Data.MID - 4, Data.MID, 0], [Data.BELT, Data.MID - 3, Data.MID, 0], [Data.BELT, Data.MID - 2, Data.MID, 0],
+	[Data.EXTRACTOR, Data.MID - 4, Data.MID, 0],
+	[Data.BELT, Data.MID - 3, Data.MID + 1, 3], [Data.BELT, Data.MID - 3, Data.MID, 3], [Data.BELT, Data.MID - 3, Data.MID - 1, 0],
+	[Data.BELT, Data.MID - 2, Data.MID - 1, 1], [Data.BELT, Data.MID - 2, Data.MID, 1], [Data.BELT, Data.MID - 2, Data.MID + 1, 2],
 ]
 
 
-# The short names match the save codes of the web version, so the two can trade saves.
+# The short names are the ones Tribute Factory uses.
 func pack() -> Dictionary:
 	return {
 		"ord": orders_filled, "st": clearance, "orders": orders.map(func(o: OrderBook.Order) -> Dictionary: return o.pack()),

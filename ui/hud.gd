@@ -145,7 +145,7 @@ func _place_panels() -> void:
 
 func refresh() -> void:
 	%Credits.text = Data.short_number(Game.credits)
-	%Rate.text = Data.short_number(Game.income) + " credits/s"
+	%Rate.text = Data.short_number(Game.income) + " gold/s"
 	_favor_tab.text = "Favor " + Data.favor_text(Game.favor)
 	var badges := {
 		"Upgrades": Data.UPGRADES.keys().any(Game.can_buy_upgrade),
@@ -201,17 +201,25 @@ static func _rate(n: float) -> String:
 
 func _speed_text(type: int) -> String:
 	var f := Game.factory
-	var belt := f.belt_speed * Data.BELT_SLOTS
-	match type:
-		Data.BELT: return " Carries %s a second." % _rate(belt)
-		Data.CROSSING: return " Passes %s a second in all, half of what a belt carries." % _rate(f.belt_speed)
-		Data.EXTRACTOR:
-			var dig: float = f.dig_speed / Data.MACHINES[type].time
-			return " Digs %s a second, so %d fill a belt." % [_rate(dig), ceili(belt / dig - 0.01)]
+	if type == Data.BELT:
+		return " One goblin for every %s tiles." % _rate(1 / f.crew) if f.crew < 1 else " %s goblins for every 10 tiles." % _rate(f.crew * 10)
+	if type == Data.EXTRACTOR:
+		return " Digs %s a second." % _rate(f.dig_speed / Data.MACHINES[type].time)
 	if Data.MACHINES[type].time == 0.0:
 		return ""
 	var text := " Up to %d layers for now." % f.max_layers if type == Data.STACKER else ""
 	return text + " Makes %s a second." % _rate(f.machine_speeds[type] / Data.MACHINES[type].time)
+
+
+## How the loop under a path tile is doing.
+func _loop_text(m: Machine) -> String:
+	var l := m.loop if m.loop else m.loop2
+	if not l:
+		return "No goblins. This path does not lead back to where it starts, and they will not go where they cannot come back from. Join its ends into a loop."
+	var busy := 0
+	for t: Array in l.tiles:
+		busy += t[0].line(t[1]).filter(func(g: Machine.Goblin) -> bool: return g.code != "").size()
+	return "A loop of %d tiles with %d goblins, %d of them carrying something." % [l.tiles.size(), l.walking, busy]
 
 
 ## What to do next, in one line.
@@ -219,31 +227,32 @@ func _advice() -> String:
 	var tool := world.tool
 	var names: Dictionary = Data.TERRAIN_NAMES[Game.planet_id]
 	if tool == World.REMOVE:
-		return "%s or drag over anything to remove machines for a full refund. Tap %s to clear it for %s credits." % [
+		return "%s or drag over anything to remove it for a full refund. Tap %s to clear it for %s gold." % [
 			"Tap" if world.touch else "Click", names.r, Data.short_number(Game.builder.clearing_price())]
 	if tool != World.NONE:
-		var text: String = Data.MACHINES[tool].about + _speed_text(tool)
 		if tool == Data.BELT:
+			var text := "Drag a loop past the benches and the tower, and end it where you began. Goblins only walk paths that bring them back." + _speed_text(tool)
 			if names.has("w") and Game.licences.has("pont"):
-				text += " Over %s: %d credits a tile." % [names.w, Game.builder.pontoon_price()]
-			if Game.can_build(Data.LIFT):
-				text += " Drag straight across a gap and lifts are placed for you."
-			return text + " Drag to lay a line."
-		if tool == Data.CROSSING or tool == Data.VOID:
+				text += " Over %s: %d gold a tile." % [names.w, Game.builder.pontoon_price()]
 			return text
-		return text + (" Tap one again to turn it." if world.touch else " R turns it.")
+		var about: String = Data.MACHINES[tool].about + _speed_text(tool)
+		if tool == Data.CROSSING or tool == Data.VOID:
+			return about
+		return about + (" Tap one again to turn it." if world.touch else " R turns it.")
 	var c := Game.colony
+	if Game.factory.loops.is_empty() and Game.factory.count(Data.BELT) > 0:
+		return "None of your paths make a loop, so the goblins are all having a nap. Drag a path that ends where it began."
 	if Game.book.shortfall():
-		return "You have used up every shape you can make. " + ("Keep selling shapes until you can afford the council fee."
-			if Game.credits < Game.council_price() else "Pay the council fee to afford your next licence.")
+		return "You have used up every rune you can make. " + ("Keep selling runes until you can afford the toll troll."
+			if Game.credits < Game.council_price() else "Pay the toll troll to afford your next scroll.")
 	if Game.planet_id == 0 and c.orders_filled == 0:
-		if Game.factory.count(Data.EXTRACTOR) < 4:
-			return "Place more extractors on the grey circles, then drag a belt from each one to the line."
-		return "Every shape that reaches the ship pays. Filling an order also earns favor."
+		if Game.factory.count(Data.EXTRACTOR) < 3:
+			return "Place more rune pits on the grey runes beside the path, with their arrows pointing at it."
+		return "Every rune that reaches the tower pays. Filling an order also earns favor."
 	if Game.map.owned.size() == 1 and not Game.licences.is_empty() and Game.credits >= Game.land_price():
-		return "You have saved enough for more land. Pick Move and tap a square marked Buy land."
+		return "You have saved enough for more land. Pick Move and tap a square marked Buy plot."
 	if Game.licences.is_empty():
-		return "Some overlords want things you cannot make yet. Pick one of their orders to see which licence it needs."
+		return "Some orders are for things you cannot make yet. Pick one to see which scroll it needs."
 	return ""
 
 
@@ -258,7 +267,7 @@ func _show_selection() -> void:
 	text.add_theme_color_override("font_color", Color("e9e3d2"))
 	row.add_child(text)
 	if m:
-		_fit_text(text, "%s. %s%s" % [Data.MACHINES[m.type].name, Data.MACHINES[m.type].about, _speed_text(m.type)], 420)
+		_fit_text(text, "%s. %s" % [Data.MACHINES[m.type].name, _loop_text(m) if m.is_path() else Data.MACHINES[m.type].about + _speed_text(m.type)], 420)
 		row.add_child(Ui.button("Turn", "", world.turn))
 		row.add_child(Ui.button("Copy", "", world.copy.bind(m)))
 		row.add_child(Ui.button("Remove", "", func() -> void:
@@ -268,7 +277,7 @@ func _show_selection() -> void:
 			world.select(null)))
 	else:
 		var ores := Game.map.ores_in(world.land)
-		_fit_text(text, "Land for sale. " + ("It holds %s." % " and ".join(ores.map(Shapes.ore_name)) if ores else "No ore here, only room to build."), 420)
+		_fit_text(text, "Plot for sale. " + ("It holds %s." % " and ".join(ores.map(Shapes.ore_name)) if ores else "No runes here, only room to build."), 420)
 		var buy := Ui.button("Buy for " + Data.short_number(Game.land_price()), "GoButton", func() -> void:
 			if Game.buy_land(world.land):
 				world.select_land(-1))

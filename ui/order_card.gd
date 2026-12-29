@@ -24,9 +24,9 @@ func refresh() -> void:
 	var pays := Game.book.pays(order)
 	var text := ""
 	if need == "land":
-		text = "Needs land with %s. " % ores
+		text = "Needs a plot with %s. " % ores
 	elif Data.LICENCES.has(need):
-		text = "Needs %s. " % Data.licence_short_name(need).to_lower()
+		text = "Needs the scroll: %s. " % Data.licence_short_name(need).to_lower()
 	%Note.text = text + "%s of %s. Pays %s favor" % [
 		Data.short_number(order.delivered), Data.short_number(order.amount), Data.favor_text(pays) if pays else "no"]
 

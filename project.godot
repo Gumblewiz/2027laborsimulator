@@ -3,8 +3,8 @@ config_version=5
 
 [application]
 
-config/name="Tribute Factory"
-config/description="Dig shapes, cut, dye, evolve and fuse them, and feed them to the mothership."
+config/name="Goblin Rune Factory"
+config/description="Goblins dig, cut, ink and join runes for their wizard overlord."
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 boot_splash/bg_color=Color(0.1, 0.1, 0.09, 1)

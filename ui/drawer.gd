@@ -34,7 +34,7 @@ func rebuild() -> void:
 	Ui.clear(content)
 	if tab == "":
 		return
-	%Title.text = {"Coupon": "Coupons", "Help": "How to play"}.get(tab, tab)
+	%Title.text = {"Coupon": "Turnips", "Planets": "Lands", "Help": "How to play"}.get(tab, tab)
 	match tab:
 		"Upgrades": _upgrades()
 		"Favor": _favor()
@@ -100,7 +100,7 @@ func _levels(list: Dictionary, keys: Array, levels: Dictionary, price: Callable,
 # --- Tabs --------------------------------------------------------------------
 
 func _upgrades() -> void:
-	_text("Bought with credits. They work on every planet and last until you start a new tour. New machines bring their own upgrades.")
+	_text("Bought with gold. They work in every land and last until you start a new clan. New benches bring their own upgrades.")
 	_levels(Data.UPGRADES, Data.UPGRADES.keys().filter(Game.upgrade_shown), Game.upgrades, Game.upgrade_price, Game.can_buy_upgrade, Game.buy_upgrade)
 
 
@@ -117,7 +117,7 @@ func _licence_picture(key: String) -> Texture2D:
 	return null
 
 
-## The planets where a licence is of use, for the ones that depend on ore.
+## The lands where a scroll is of use, for the ones that depend on what lies in the ground.
 func _found_on(key: String) -> String:
 	var found: Array[String] = []
 	for p: Dictionary in Data.PLANETS:
@@ -130,21 +130,21 @@ func _found_on(key: String) -> String:
 			"w": here = p.dyes.length() == 3
 		if here:
 			found.append(p.name)
-	return "Found on %s." % ", ".join(found) if found else ""
+	return "Found in %s." % ", ".join(found) if found else ""
 
 
 func _favor() -> void:
 	var total := _text("", "Huge")
 	_live.append(func() -> void: total.text = Data.favor_text(Game.favor))
-	_text("Earned from orders. Licences are permanent and work on every planet that has the ore.")
-	for group: Array in [["machine", "Machines"], ["shape", "Shapes"], ["colour", "Colours"]]:
+	_text("Earned from orders. Scrolls are yours for good and work in every land that has the runes.")
+	for group: Array in [["machine", "Paths and benches"], ["shape", "Runes"], ["colour", "Inks"]]:
 		_text(group[1], "Heading")
 		for k: String in Data.LICENCES:
 			if Data.LICENCES[k].group == group[0]:
 				_licence_row(k)
 	_text("Trade", "Heading")
 	var bribe := Ui.button("10", "GoButton", Game.bribe)
-	_add(Ui.row([Ui.column([Ui.label("Bribe the council", "Bold"), Ui.label("Turn 10 favor into 1 glory", "Soft")]), bribe]))
+	_add(Ui.row([Ui.column([Ui.label("Flatter the wizard", "Bold"), Ui.label("Turn 10 favor into 1 glory", "Soft")]), bribe]))
 	_live.append(func() -> void: bribe.disabled = Game.favor < 10)
 
 
@@ -153,7 +153,7 @@ func _licence_row(k: String) -> void:
 	var owned := Game.licences.has(k)
 	var note := ""
 	if owned:
-		note = "Licensed. "
+		note = "Yours. "
 	elif not Game.licence_unlocked(k):
 		note = Game.licence_lock(k) + " "
 	note = (note + _found_on(k)).strip_edges()
@@ -171,7 +171,7 @@ func _licence_row(k: String) -> void:
 
 
 func _planets() -> void:
-	_text("Colonies you leave keep working at %d%% pay. Credits, upgrades and licences are shared." % roundi(Game.away_share() * 100))
+	_text("Works you leave carry on at %d%% pay. Gold, upgrades and scrolls are shared." % roundi(Game.away_share() * 100))
 	for id in Data.PLANETS.size():
 		var p: Dictionary = Data.PLANETS[id]
 		var ores := HBoxContainer.new()
@@ -196,71 +196,75 @@ func _planet_state(id: int) -> String:
 	if not Game.charted.has(id):
 		var rank: int = Data.PLANETS[id].rank
 		if Game.rank() < rank:
-			return "Needs %d clearance raises in all. You have %d." % [rank, Game.rank()]
-		return "Ready to chart." if Game.has_shape_for(id) else "Needs a licence for one of its shapes."
+			return "Needs %d raises in trust in all. You have %d." % [rank, Game.rank()]
+		return "Ready to settle." if Game.has_shape_for(id) else "Needs a scroll for one of its runes."
 	if not Game.colonies.has(id):
-		return "Charted."
+		return "Settled."
 	var c: Colony = Game.colonies[id]
-	var text := "Fully compliant." if c.orders_filled >= 20 else "Clearance %d of 5." % (c.clearance + 1)
+	var text := "All done." if c.orders_filled >= 20 else "Trust %d of 5." % (c.clearance + 1)
 	return text if id == Game.planet_id else text + " Earning %s a second." % Data.short_number(Game.away_income(id))
 
 
 func _glory() -> void:
 	var total := _text("", "Huge")
 	_live.append(func() -> void: total.text = Data.short_number(Game.glory))
-	_text("Glory buys permanent perks. Earn it by finishing all 20 orders on a planet, from every order after that, and by starting a new tour.")
+	_text("Glory buys permanent perks. Earn it by finishing all 20 orders in a land, from every order after that, and by starting a new clan.")
 	_levels(Data.PERKS, Data.PERKS.keys(), Game.perks, Game.perk_price, Game.can_buy_perk, Game.buy_perk)
-	_text("Start a new tour", "Heading")
+	_text("Start a new clan", "Heading")
 	var offer := _text("")
-	var b := _danger("Start a new tour", "Yes, abandon every colony", "", Game.new_tour)
+	var b := _danger("Start a new clan", "Yes, leave everything", "", Game.new_tour)
 	_add(b)
 	_live.append(func() -> void:
 		var n := Game.glory_for_new_tour()
 		b.disabled = n == 0
-		offer.text = ("Start over now for %s glory. You lose every factory, all land, credits, upgrades and clearance. Licences, charted planets and perks stay, and the land is laid out afresh." % Data.short_number(n)
-			if n else "Earn %s more credits on this tour to gain glory from starting over." % Data.short_number(Game.GLORY_STEP - Game.tour_credits)))
+		offer.text = ("Start over now for %s glory. You lose all works, plots, gold, upgrades and trust. Scrolls, settled lands and perks stay, and the ground is laid out afresh." % Data.short_number(n)
+			if n else "Earn %s more gold with this clan to gain glory from starting over." % Data.short_number(Game.GLORY_STEP - Game.tour_credits)))
 
 
 func _coupon() -> void:
 	_text(str(Game.coupons), "Huge")
 	var card := PanelContainer.new()
 	card.theme_type_variation = "Coupon"
-	var words := Ui.column([Ui.label("Coupon", "CouponTitle"), Ui.label(
-		("No. %04d. " % Game.coupons if Game.coupons else "") + "Good for one (1) coupon.\nNot redeemable.", "NoticeText")])
+	var words := Ui.column([Ui.label("Turnip", "CouponTitle"), Ui.label(
+		("No. %04d. " % Game.coupons if Game.coupons else "") + "One (1) turnip.\nSlightly chewed.", "NoticeText")])
 	for l: Label in words.get_children():
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	card.add_child(words)
 	card.modulate.a = 1.0 if Game.coupons else 0.45
 	_add(card)
-	_text("Coupons do nothing. They cannot be spent, traded or upgraded. The council thanks you for asking.")
-	var b := _danger("Sacrifice everything for a coupon", "Yes, sacrifice everything", "RedButton", Game.sacrifice)
+	_text("Turnips do nothing. They cannot be spent, traded or upgraded. The wizard does not even like turnips.")
+	var b := _danger("Sacrifice everything for a turnip", "Yes, sacrifice everything", "RedButton", Game.sacrifice)
 	b.custom_minimum_size.y = 64
 	b.add_theme_font_size_override("font_size", 19)
 	_add(b)
 	var warning := _text("")
 	_live.append(func() -> void: warning.text = ("Last chance. This cannot be undone." if _armed else
-		"You lose every factory, planet, licence, upgrade and perk, and all credits, favor and glory. You keep your coupons."))
+		"You lose all works, lands, scrolls, upgrades and perks, and all gold, favor and glory. You keep your turnips."))
 
 
 # --- Help --------------------------------------------------------------------
 
 const HOW_TO := [
-	"Dig shapes, change them, and belt them into the ship. Anything pays; filling an order adds a bonus and favor. Three orders are open at once and a delivery counts toward any that match. Some ask for things that are one licence away. An overlord who gets a shape you have already delivered on order pays less favor each time, and stops asking once it would pay none, so new shapes are worth chasing. If you run out of shapes to make and cannot afford a licence, the council sells you the missing favor for credits, at four times the price each time. Spend favor on licences for new shapes, dyes and machines, and to chart new planets. Every 4 orders on a planet raise your clearance, which brings 3 favor and harder orders.",
-	"You start with one small square of land. Tap any neighbouring square to see what ore it holds and buy it with credits. Land is very expensive and each square costs far more than the last, so most of the game is fitting each order into the room you have. Removing machines refunds them in full, so tear lines down and rebuild freely. Overlords only ask for shapes that should fit your land. Shapes are made of four quarters. The cutter splits them into left and right, the rotator turns them clockwise, and the fuser joins pieces side by side, so with all three you can build any pattern. The painter licence goes on sale once you unlock a second planet. The third planet brings the stacker, which puts one shape on top of another, two layers high at first, then three on the fourth planet and four on the fifth. Machines cover several tiles, each with its own outline, and the pointer holds the tile where the first input goes. On machines, pale notches are inputs, teal notches take dye, yellow arrows are outputs. A green lamp means working, a red lamp means the output is blocked, or that the pieces at a fuser overlap, or that a stack would be too tall.",
-	"Each belt tile holds two shapes and no more. When a belt is full it backs up and everything feeding it waits, so run several lines into the ship, use all four of its sides, remember that a crossing passes only one shape at a time, and send finished shapes instead of raw ones.",
-	"Rivers take belts on pontoons, ice takes belts but not machines, and loose rock can be cleared with Remove. Lava, chasms and tall rock need a way round, or a pair of cable lifts.",
+	"You run a rune works for a wizard. Goblins dig runes out of pits, work on them at benches, and carry them to his tower. Every rune that gets there pays gold.",
+	"Paths must be loops. A goblin with a rune in hand walks on until it passes a bench that wants the rune, or the tower. Then it scurries on with empty hands, and takes the next thing that a bench has ready. Goblins will not set foot on a path that does not bring them back, so drag every path round to where it began. A path that turns grey is not a loop yet, and a red mark shows where it breaks off.",
+	"Paths go past things, not into them. On benches, a pale arrow is where runes go in, a teal arrow is where ink goes in, and a yellow arrow is where the result comes out. A path that touches the tile in front of an arrow is close enough. The same loop can serve several pits and benches and the tower. Put them in order: pits first, then benches, then the tower.",
+	"On a loop with benches, a quarter of the goblins leave the pits alone, so that someone always has free hands for the benches. A loop gets one goblin for every two tiles, however long it is, so a long loop carries as much as a short one. If a red mark hops above a bench, nobody comes to fetch from it, or the pieces do not fit. Then add another loop, or buy better boots and bigger crews. If all the goblins on a loop walk round with something nobody wants, let a pet slime sit beside the path.",
+	"Filling an order adds a bonus and favor. Three orders are open at once and a delivery counts toward any that match. Some ask for things that are one scroll away. The tower pays less favor for a rune it has already had on order, and stops asking once it would pay none. If you run out of runes to make and cannot afford a scroll, the toll troll sells you the missing favor for gold, at four times the price each time. Every 4 orders in a land raise the wizard's trust, which brings 3 favor and harder orders.",
+	"You start with one small plot. Tap a neighbouring plot to see what lies in it and buy it with gold. Each costs far more than the last. Removing things refunds them in full, so tear down and rebuild freely.",
+	"Runes are made of four quarters. The cutting bench splits them into left and right, the turning wheel turns them clockwise, and the joining bench puts pieces side by side, so with all three you can build any pattern. The painting scroll goes on sale once you unlock a second land. The third brings the stacking bench, two layers high at first, then three in the fourth land and four in the fifth.",
+	"Water takes paths on rafts, ice takes paths but not benches, and loose rock can be cleared with Remove. Lava, chasms and big trees need a way round, or ziplines: one pair to get there, and one pair to get back.",
 ]
 const TOUCH_KEYS := [
-	["Tap", "Place the held machine. Tap one of the same kind again to turn it"],
-	["Press, slide", "Aim a machine, then lift to place it. Lift over a panel to cancel"],
-	["Drag", "Lay belts or remove. Hold near an edge and the view follows"],
+	["Tap", "Place the bench you hold. Tap one of the same kind again to turn it"],
+	["Press, slide", "Aim a bench, then lift to place it. Lift over a panel to cancel"],
+	["Drag", "Lay paths or remove. Hold near an edge and the view follows"],
 	["Two fingers", "Move and zoom, whatever you are holding"],
 	["Two-finger tap", "Undo"],
-	["Move", "Put the tool away: drag to look around, tap a machine to turn, copy or remove it"],
+	["Move", "Put the tool away: drag to look around, tap a bench to turn, copy or remove it"],
 ]
 const MOUSE_KEYS := [
-	["1 to 0", "Pick a machine"], ["E, L, K", "Evolver, cable lift, stacker"], ["Drag", "Lay belts, or move the view when no tool is held"], ["R", "Turn"],
-	["Q", "Copy the machine under the pointer"], ["X, right-drag", "Remove, with a full refund"], ["Ctrl+Z", "Undo"],
+	["1 to 0", "Pick a bench"], ["E, L, K", "Enchanting circle, zipline, stacking bench"], ["Drag", "Lay paths, or move the view when no tool is held"], ["R", "Turn"],
+	["Q", "Copy the bench under the pointer"], ["X, right-drag", "Remove, with a full refund"], ["Ctrl+Z", "Undo"],
 	["Wheel, pinch", "Zoom"], ["WASD", "Move the view"], ["H", "Hide or show everything"],
 ]
 
@@ -291,7 +295,7 @@ func _help() -> void:
 	_key_table(MOUSE_KEYS)
 	_text("Touch", "Heading")
 	_key_table(TOUCH_KEYS)
-	_text("Drag a belt straight across another belt and a crossing is made for you. Drag from an extractor and it turns to face the belt.")
+	_text("Drag a path straight across another path and a footbridge is made for you. Drag from a pit and it turns to face the path. If you let go right beside where you began, the loop closes itself.")
 	_text("Interface size", "Heading")
 	_text("It fits itself to the window. Nudge it here if you like.")
 	_buttons([Ui.button("Smaller", "", _change_size.bind(-0.1)), Ui.button("Larger", "", _change_size.bind(0.1))])
@@ -302,13 +306,13 @@ func _help() -> void:
 	_live.append(func() -> void: mute.text = "Turn sound on" if Game.muted else "Turn sound off")
 	_buttons([mute])
 	_save_section()
-	_text("Shapes delivered", "Heading")
+	_text("Runes delivered", "Heading")
 	_catalogue()
 
 
 func _save_section() -> void:
 	_text("Save code", "Heading")
-	_text("The game saves itself on this computer. Copy the code to keep a spare or move it. Codes from the web version work here too.")
+	_text("The game saves itself on this computer. Copy the code to keep a spare or move it. Codes from Tribute Factory do not work here, because its belts are not loops.")
 	var box := TextEdit.new()
 	box.custom_minimum_size.y = 76
 	box.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY

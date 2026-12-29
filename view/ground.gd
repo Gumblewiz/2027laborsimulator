@@ -7,8 +7,8 @@ const EDGE := 3                      ## Tiles of wall around the planet.
 const N := Data.SIZE
 const Y := N * P
 const DOT := preload("res://art/ui/dot.png")
-const STENCIL := preload("res://fonts/SairaStencilOne-Regular.ttf")
-const SIGNS := ["SECTOR 7", "OBEY", "NO REST", "QUOTA", "KEEP OUT", "PRODUCE"]
+const STENCIL := preload("res://fonts/MedievalSharp.ttf")
+const SIGNS := ["MORE RUNES", "OBEY", "NO NAPS", "HE SEES YOU", "NO FROGS", "HOP TO IT"]
 
 var _r: SeededRandom
 var _look: Dictionary
@@ -66,7 +66,7 @@ func _draw_blotches() -> void:
 		_ellipse(at.x, at.y, w, w * 0.4, Color(Color(_look.blotches[i % 4]), 0.55), -0.3)
 
 
-## Old tracks leading to the ship.
+## Old cart tracks leading to the tower.
 func _draw_ruts() -> void:
 	var c := Color(_look.rut)
 	c.a *= 0.4
@@ -78,7 +78,7 @@ func _draw_ruts() -> void:
 	draw_set_transform(Vector2.ZERO)
 
 
-## Up to n * 2.5 open places, well away from ore, terrain and the ship.
+## Up to n * 2.5 open places, well away from ore, terrain and the tower.
 func _open_places(n: int, clear: int) -> Array[Vector2]:
 	var out: Array[Vector2] = []
 	for i in n * 75:
@@ -103,7 +103,7 @@ func _is_open(x: float, y: float, clear: int) -> bool:
 	return true
 
 
-## Broken concrete with the council's messages on it.
+## Broken flagstones with the wizard's messages on them.
 func _draw_slabs() -> void:
 	var moon := _map.planet > 0
 	var k := 0
@@ -113,10 +113,10 @@ func _draw_slabs() -> void:
 		var h := 3 * P
 		draw_set_transform(at - Vector2(w, h) / 2)
 		draw_rect(Rect2(3, 5, w, h), Color(0, 0, 0, 0.27))
-		draw_rect(Rect2(0, 0, w, h), Color("7f7469" if moon else "8d887b"))
+		draw_rect(Rect2(0, 0, w, h), Color("7a7285" if moon else "8b9080"))
 		var x := P * 2
 		while x < w:
-			draw_line(Vector2(x, 0), Vector2(x, h), Color("5a564c"), 1.5)
+			draw_line(Vector2(x, 0), Vector2(x, h), Color("55564c"), 1.5)
 			x += P * 2
 		x = 0
 		var y := _r.next() * h
@@ -125,7 +125,7 @@ func _draw_slabs() -> void:
 			x = minf(w, x + 8 + _r.next() * 16)
 			y = clampf(y + (_r.next() - 0.5) * 22, 0, h)
 			crack.append(Vector2(x, y))
-		draw_polyline(crack, Color("5a564c"), 1.5, true)
+		draw_polyline(crack, Color("55564c"), 1.5, true)
 		var base := Color(_look.base)
 		draw_colored_polygon([Vector2.ZERO, Vector2(_r.next() * 30 + 8, 0), Vector2(0, _r.next() * 26 + 8)], base)
 		draw_colored_polygon([Vector2(w, h), Vector2(w - _r.next() * 30 - 8, h), Vector2(w, h - _r.next() * 26 - 8)], base)
@@ -136,23 +136,23 @@ func _draw_slabs() -> void:
 	draw_set_transform(Vector2.ZERO)
 
 
-## Dead machinery half sunk in the ground.
+## Old mill wheels half sunk in the ground.
 func _draw_wheels() -> void:
 	for at in _open_places(6, 3):
 		var big := P * (1.4 + _r.next())
 		_ellipse(at.x + 4, at.y + 7, big * 1.12, big, Color(0, 0, 0, 0.33))
-		_ellipse(at.x, at.y, big, big, Color("69665b"))
+		_ellipse(at.x, at.y, big, big, Color("6b5030"))
 		draw_set_transform(at)
 		var from := _r.next() * 2
 		var fan := PackedVector2Array([Vector2.ZERO])
 		var to := 2.4 + _r.next() * 2
 		for i in 25:
 			fan.append(Vector2.from_angle(lerpf(from, to, i / 24.0)) * big * 0.86)
-		draw_colored_polygon(fan, Color("2b2a27"))
+		draw_colored_polygon(fan, Color("3a2a18"))
 		for i in 8:
 			var d := Vector2.from_angle((i + 1) * PI / 4)
-			draw_line(d * big * 0.22, d * big * (0.98 if i % 3 else 0.55), Color("96907f"), 2.5, true)
-		draw_arc(Vector2.ZERO, big * 0.96, 0, TAU, 48, Color("96907f"), 2.5, true)
+			draw_line(d * big * 0.22, d * big * (0.98 if i % 3 else 0.55), Color("96703f"), 2.5, true)
+		draw_arc(Vector2.ZERO, big * 0.96, 0, TAU, 48, Color("96703f"), 2.5, true)
 	draw_set_transform(Vector2.ZERO)
 
 
@@ -173,6 +173,21 @@ func _draw_cracks() -> void:
 
 
 func _draw_weather() -> void:
+	if _look.has("meadow"):
+		for i in 2600:               # Grass.
+			var at := _spot()
+			var c := Color("7fa052" if i % 3 else "425a2b", 0.75)
+			for k in 3:
+				draw_line(at + Vector2(k * 3 - 3, 0), at + Vector2(k * 4 - 4, -5 - _r.next() * 3), c, 1.4)
+		for i in 420:                # Flowers, and the odd toadstool.
+			var at := _spot()
+			if i % 6:
+				_ellipse(at.x, at.y, 2.6, 2.6, Color(["f4e7a0", "e6b3d8", "ffffff", "a9c8f0"][i % 4], 0.9))
+				_ellipse(at.x, at.y, 1.1, 1.1, Color("c98a2c"))
+			else:
+				_ellipse(at.x, at.y + 3, 2, 3.4, Color("efe6d2"))
+				_ellipse(at.x, at.y, 5, 3.4, Color("c0392b"))
+				_ellipse(at.x - 1.5, at.y - 0.8, 1, 0.8, Color("ffffff"))
 	if _look.has("snow"):
 		for i in 180:
 			var at := _spot()
@@ -250,22 +265,22 @@ func _draw_pits() -> void:
 		_blot(d, func(v: String) -> bool: return v == "*" + k, 0.72, color)
 
 
-## The wall round the colony, with its watchtowers.
+## The wall round the land, with its watchtowers.
 func _draw_walls() -> void:
 	for k in 4:
 		draw_set_transform(Vector2.ONE * Y / 2, k * PI / 2)
 		var y := -Y / 2 - P * 1.05
-		draw_rect(Rect2(-Y / 2 - P, y, Y + P * 2, P), Color("4a4a43"))
-		draw_rect(Rect2(-Y / 2 - P, y, Y + P * 2, P * 0.3), Color("62625a"))
+		draw_rect(Rect2(-Y / 2 - P, y, Y + P * 2, P), Color("4a4556"))
+		draw_rect(Rect2(-Y / 2 - P, y, Y + P * 2, P * 0.3), Color("6a637a"))
 		var x := -Y / 2
 		while x < Y / 2:
 			draw_rect(Rect2(x, y, 4, P), Color("2f2f2b"))
 			if int(x / P / 4) % 3 == 0:
 				for i in 5:
-					draw_rect(Rect2(x + 10 + i * 9, y + P * 0.45, 9, P * 0.35), Color("1b1b19" if i % 2 else "c79a28"))
+					draw_rect(Rect2(x + 10 + i * 9, y + P * 0.45, 9, P * 0.35), Color("2f2a38" if i % 2 else "57506a"))
 			x += P * 4
 		for tower: float in [-Y / 2, -Y / 6, Y / 6]:
 			draw_rect(Rect2(tower - P, y - P * 0.7, P * 2, P * 2), Color("2f2f2b"))
-			draw_rect(Rect2(tower - P * 0.8, y - P * 0.5, P * 1.6, P * 1.5), Color("6a6a60"))
-			draw_texture_rect(DOT, Rect2(tower - P * 0.24, y + P * 0.01, P * 0.48, P * 0.48), false, Color("d8351f"))
+			draw_rect(Rect2(tower - P * 0.8, y - P * 0.5, P * 1.6, P * 1.5), Color("6f6880"))
+			draw_texture_rect(DOT, Rect2(tower - P * 0.24, y + P * 0.01, P * 0.48, P * 0.48), false, Color("b57bff"))
 	draw_set_transform(Vector2.ZERO)

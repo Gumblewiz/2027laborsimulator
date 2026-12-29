@@ -1,5 +1,5 @@
 extends Node
-## The running game: money, licences, planets, time and saving. Available everywhere as Game.
+## The running game: money, scrolls, lands, time and saving. Available everywhere as Game.
 
 signal said(message: String)                       ## A short hint at the bottom of the screen.
 signal announced(title: String, text: String)      ## A yellow notice.
@@ -25,7 +25,7 @@ var favor := 0.0
 var glory := 0.0
 var coupons := 0
 var tour := 0
-var council_fees := 0                ## How often the council has sold you favor.
+var council_fees := 0                ## How often the toll troll has sold you favor.
 var licences := {}                   ## Set of keys from Data.LICENCES, plus "r" for red dye.
 var charted: Array = [0]
 var upgrades := {}
@@ -143,7 +143,7 @@ func _earn_while_away(seconds: float) -> void:
 	_arrivals = {}
 	if credits - before >= 1:
 		var span := "%.1f hours" % (seconds / 3600) if seconds >= 3600 else "%d min" % maxi(1, roundi(seconds / 60))
-		announced.emit("While you were away", "Your colonies earned %s credits over %s." % [Data.short_number(credits - before), span])
+		announced.emit("While you were away", "Your goblins earned %s gold over %s." % [Data.short_number(credits - before), span])
 
 
 # --- Speeds and pay ----------------------------------------------------------
@@ -190,7 +190,8 @@ func other_income() -> float:
 ## Push the current upgrades and planet rules to the factory floor.
 func _tune() -> void:
 	var p := planet()
-	factory.belt_speed = 2 * p.get("belt", 1.0) * (1 + 0.2 * upgrades.belt) * _overclock()
+	factory.walk_speed = 2 * p.get("belt", 1.0) * (1 + 0.2 * upgrades.belt) * _overclock()
+	factory.crew = Data.CREW + 0.1 * upgrades.crew
 	factory.dig_speed = p.get("dig", 1.0) * (1 + 0.2 * upgrades.ext) * _overclock()
 	for type in Data.MACHINES.size():
 		factory.machine_speeds[type] = p.get("process", 1.0) * (1 + 0.2 * upgrades.get(Data.MACHINES[type].id, 0)) * _overclock()
@@ -233,20 +234,20 @@ func complete(o: OrderBook.Order) -> void:
 	# Untouched orders for shapes they have had by now are withdrawn.
 	c.orders.assign(c.orders.filter(func(x: OrderBook.Order) -> bool:
 		return x != o and (x.delivered > 0 or book.times(x.code) == 0)))
-	var text := "%s %s %s credits and %s favor." % [Data.OVERLORDS[o.overlord], "pay" if o.overlord == 2 else "pays",
+	var text := "%s pays %s gold and %s favor." % [Data.OVERLORDS[o.overlord],
 		Data.short_number(reward), Data.favor_text(paid) if paid else "no"]
 	if repeat and book.pays(o):
-		text += " Less than before, because they have had this shape already."
+		text += " Less than before, because the tower has had this rune already."
 	var extra := ""
 	@warning_ignore("integer_division")
 	var level := mini(4, c.orders_filled / 4)
 	if level > c.clearance:
 		c.clearance = level
 		favor += 3
-		extra = " Clearance %d granted, with 3 extra favor." % (level + 1)
+		extra = " You are now trusted with level %d orders, with 3 extra favor." % (level + 1)
 	if c.orders_filled == 20:
 		glory += 3
-		extra = " %s is fully compliant. You gain 3 glory." % planet().name
+		extra = " The wizard has all he wants from %s. You gain 3 glory." % planet().name
 	elif c.orders_filled > 20:
 		glory += 1
 	if not extra and not repeat:
@@ -255,10 +256,10 @@ func complete(o: OrderBook.Order) -> void:
 	book.rotate_new_looks()
 	book.fill(o.code)
 	if not book.pays(o):
-		text += " They will not ask for this shape again."
+		text += " They will not ask for this rune again."
 	if book.shortfall():
-		text += " You have nothing left to make. The council can sell you favor, for a fee."
-	announced.emit("Quota met", text)
+		text += " You have nothing left to make. The toll troll can sell you favor, for a fee."
+	announced.emit("The wizard is pleased", text)
 	Sound.tune([392, 523, 659, 784], 0.09, 0.12)
 	order_filled.emit()
 	orders_changed.emit()
@@ -276,7 +277,7 @@ func council_price() -> float:
 	return 1000 * pow(4, council_fees)
 
 
-## If you run out of shapes to make, the council sells the missing favor, dearer every time.
+## If you run out of shapes to make, the toll troll sells the missing favor, dearer every time.
 func pay_council() -> void:
 	var n := book.shortfall()
 	var cost := council_price()
@@ -286,7 +287,7 @@ func pay_council() -> void:
 	council_fees += 1
 	favor = Data.tenth(favor + n)
 	Sound.beep(150, 0.3)
-	announced.emit("Fee accepted", "The council takes %s credits and grants you %s favor. The next time will cost %s." % [
+	announced.emit("Toll paid", "The troll takes %s gold and puts in a good word. You gain %s favor. The next time will cost %s gold." % [
 		Data.short_number(cost), Data.favor_text(n), Data.short_number(council_price())])
 	orders_changed.emit()
 	save()
@@ -312,9 +313,9 @@ func licence_lock(key: String) -> String:
 	var info: Dictionary = Data.LICENCES[key]
 	var far: int = info.get("planet", 0)
 	if farthest_planet() < far:
-		return "Unlock a new planet first." if far == 1 else "Unlock %s first." % Data.PLANETS[far].name
+		return "Unlock a new land first." if far == 1 else "Unlock %s first." % Data.PLANETS[far].name
 	if info.has("needs") and not licences.has(info.needs):
-		return "Needs the %s first." % Data.licence_short_name(info.needs).to_lower().split(" and")[0]
+		return "Needs the %s scroll first." % Data.licence_short_name(info.needs).to_lower().split(" and")[0]
 	return ""
 
 
@@ -467,7 +468,7 @@ func travel(id: int) -> void:
 	planet_id = id
 	_open_planet()
 	save()
-	announced.emit(planet().name, " ".join([planet().about, planet().rule, news]).strip_edges() if is_new else "You are back. The colony kept working.")
+	announced.emit(planet().name, " ".join([planet().about, planet().rule, news]).strip_edges() if is_new else "You are back. The goblins kept working. Mostly.")
 
 
 ## What charting this planet opens up, as text. "" if you have been this far.
@@ -547,7 +548,7 @@ func new_tour() -> void:
 		upgrades[k] = 0
 	_open_planet()
 	save()
-	announced.emit("A new tour", "You gained %s glory. Spend it on perks, then rebuild better." % Data.short_number(n))
+	announced.emit("A new clan", "You gained %s glory. Spend it on perks, then build it all again, better." % Data.short_number(n))
 
 
 func sacrifice() -> void:
@@ -557,7 +558,7 @@ func sacrifice() -> void:
 	tour = n
 	_open_planet()
 	save()
-	announced.emit("One coupon", "You gave up everything. You now have %d %s It does nothing." % [n, "coupon." if n == 1 else "coupons."])
+	announced.emit("One turnip", "You gave up everything. You now have %d %s It is a turnip." % [n, "turnip." if n == 1 else "turnips."])
 	Sound.tune([392, 330, 262, 196], 0.17, 0.22)
 
 
@@ -590,7 +591,7 @@ func _reset() -> void:
 
 
 # --- Saving ------------------------------------------------------------------
-# The keys are the ones the web version used, so its save codes load here.
+# The keys are the ones Tribute Factory used. "gob" marks our own: its factories have no loops, so they would stand still here.
 
 func pack() -> Dictionary:
 	_stow()
@@ -601,7 +602,7 @@ func pack() -> Dictionary:
 	for k: String in licences:
 		lic[k] = 1
 	return {
-		"v": 2, "era": 1, "q4": 1, "terr": 1, "k8": 1, "t": Time.get_unix_time_from_system() * 1000,
+		"gob": 1, "v": 2, "era": 1, "q4": 1, "terr": 1, "k8": 1, "t": Time.get_unix_time_from_system() * 1000,
 		"cr": credits, "run": tour_credits, "tot": total_credits, "fav": favor, "gl": glory, "cp": coupons,
 		"lic": lic, "ch": charted, "cur": planet_id, "tour": tour, "pl": pl, "up": upgrades, "pk": perks,
 		"codex": shapes_sold, "done": orders_done, "fees": council_fees,
@@ -627,7 +628,7 @@ func save() -> void:
 	DirAccess.rename_absolute(SAVE_PATH + ".new", SAVE_PATH)
 
 
-## Load a save code made by this game or by the web version.
+## Load a save code made by this game.
 func load_code(code: String) -> bool:
 	code = code.strip_edges()
 	if code == "" or code.length() % 4 or RegEx.create_from_string("[^A-Za-z0-9+/=]").search(code):
@@ -640,8 +641,7 @@ func load_text(text: String) -> bool:
 	if json.parse(text) != OK or not json.data is Dictionary:
 		return false
 	var s: Dictionary = json.data
-	# Saves from before the quarter shapes and big planets are too old to read.
-	if s.get("v") != 2.0 or not s.get("q4") or not s.get("terr") or not s.get("pl") is Dictionary:
+	if not s.get("gob") or s.get("v") != 2.0 or not s.get("q4") or not s.get("terr") or not s.get("pl") is Dictionary:
 		return false
 	_reset()
 	credits = s.get("cr", START_CREDITS)

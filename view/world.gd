@@ -176,7 +176,7 @@ func _pick(tile: Vector2i) -> void:
 		Game.say("Too far. Buy the land next to yours first.")
 	elif sector < 0 and not m and inside and Game.map.terrain[PlanetMap.at(tile.x, tile.y)]:
 		var reason := Game.builder.why_not(Data.BELT, tile.x, tile.y)
-		Game.say(reason if reason else Data.sentence(Game.builder.terrain_name(tile.x, tile.y)) + ". Belts can cross it.")
+		Game.say(reason if reason else Data.sentence(Game.builder.terrain_name(tile.x, tile.y)) + ". Paths can cross it.")
 
 
 # --- Mouse and touch ---------------------------------------------------------

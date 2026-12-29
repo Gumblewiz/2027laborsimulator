@@ -29,9 +29,9 @@ func rebuild() -> void:
 			continue
 		var b: ToolButton = BUTTON.instantiate()
 		b.tool = type
-		b.title = Data.MACHINES[type].name
+		b.title = Data.MACHINES[type].get("short", Data.MACHINES[type].name)
 		b.icon_texture = Art.machine(type)
-		b.tooltip_text = "%s (%s)" % [b.title, str((i + 1) % 10) if i < 10 else Data.TOOL_KEYS[type]]
+		b.tooltip_text = "%s (%s)" % [Data.MACHINES[type].name, str((i + 1) % 10) if i < 10 else Data.TOOL_KEYS[type]]
 		b.pressed.connect(func() -> void: world.toggle_tool(type))
 		%Machines.add_child(b)
 		i += 1
@@ -46,8 +46,7 @@ func show_tool() -> void:
 	for b: ToolButton in %Machines.get_children():
 		b.set_on(b.tool == world.tool)
 		if b.tool == world.tool:
-			if b.tool != Data.BELT:
-				b.icon_texture = Art.machine(b.tool, Game.builder.rotation)
+			b.icon_texture = Art.machine(b.tool, Game.builder.rotation)
 			_reveal.call_deferred(b)
 
 

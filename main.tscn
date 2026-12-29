@@ -2,11 +2,11 @@
 
 [ext_resource type="Script" path="res://view/world.gd" id="1"]
 [ext_resource type="Script" path="res://view/ground.gd" id="2"]
-[ext_resource type="Script" path="res://view/deposits.gd" id="3"]
-[ext_resource type="Script" path="res://view/belts.gd" id="4"]
+[ext_resource type="Script" path="res://view/paths.gd" id="3"]
+[ext_resource type="Script" path="res://view/glints.gd" id="4"]
 [ext_resource type="Script" path="res://view/rocks.gd" id="5"]
 [ext_resource type="Script" path="res://view/machines.gd" id="6"]
-[ext_resource type="Script" path="res://view/ship.gd" id="7"]
+[ext_resource type="Script" path="res://view/tower.gd" id="7"]
 [ext_resource type="Script" path="res://view/ash.gd" id="8"]
 [ext_resource type="Script" path="res://view/markers.gd" id="9"]
 [ext_resource type="PackedScene" path="res://ui/hud.tscn" id="10"]
@@ -48,19 +48,19 @@ scale = Vector2(0.05, 0.05)
 texture = SubResource("ground")
 centered = false
 
-[node name="Deposits" type="Node2D" parent="World"]
-script = ExtResource("3")
-
-[node name="Belts" type="Node2D" parent="World"]
+[node name="Glints" type="Node2D" parent="World"]
 script = ExtResource("4")
+
+[node name="Paths" type="Node2D" parent="World"]
+script = ExtResource("3")
 
 [node name="Rocks" type="Node2D" parent="World"]
 script = ExtResource("5")
 
-[node name="Machines" type="Node2D" parent="World"]
+[node name="Goblins" type="Node2D" parent="World"]
 script = ExtResource("6")
 
-[node name="Ship" type="Node2D" parent="World"]
+[node name="Tower" type="Node2D" parent="World"]
 script = ExtResource("7")
 
 [node name="Mood" type="CanvasLayer" parent="."]

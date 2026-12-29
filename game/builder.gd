@@ -60,21 +60,21 @@ func _why_not_tile(type: int, x: int, y: int) -> String:
 	var i := PlanetMap.at(x, y)
 	var called := terrain_name(x, y)
 	match map.terrain[i]:
-		"r": return "Blocked by %s. Remove clears it for %s credits." % [called, Data.short_number(clearing_price())]
+		"r": return "Blocked by %s. Remove clears it for %s gold." % [called, Data.short_number(clearing_price())]
 		"w":
 			if not Data.is_belt(type):
-				return "Only belts can cross %s." % called
-			return "" if Game.licences.has("pont") else "Belts need the Pontoon licence to cross %s." % called
-		"i": return "" if Data.is_belt(type) else "The ice only holds belts."
+				return "Only paths can cross %s." % called
+			return "" if Game.licences.has("pont") else "Paths need the raft scroll to cross %s." % called
+		"i": return "" if Data.is_belt(type) else "The ice only holds goblins, not benches."
 		"":  pass
-		_: return "Blocked by %s. %s" % [called, "A cable lift can cross it." if Game.licences.has("lift") else "The Cable lift licence would let you cross it."]
+		_: return "Blocked by %s. %s" % [called, "A zipline can cross it." if Game.licences.has("lift") else "The zipline scroll would let you cross it."]
 	if type == Data.EXTRACTOR:
 		var ore := map.deposits[i]
 		if ore == "":
-			return "Extractors go on a deposit."
+			return "Pits go on runes or ink in the ground."
 		var key := ore[1] if Shapes.is_dye(ore) else ore[0]
 		if not Game.has_ore_licence(key):
-			return "%s: you need that licence. Buy it under Favor." % Data.LICENCES["paint" if key == "r" else key].name
+			return "%s: you need that scroll. Buy it under Favor." % Data.LICENCES["paint" if key == "r" else key].name
 	return ""
 
 
@@ -96,7 +96,7 @@ func _sell(m: Machine) -> void:
 func _buy(type: int, x: int, y: int, dir: int) -> bool:
 	var cost := price_at(type, x, y)
 	if Game.credits < cost:
-		Game.say("Need %s more credits for that." % Data.short_number(ceilf(cost - Game.credits)))
+		Game.say("Need %s more gold for that." % Data.short_number(ceilf(cost - Game.credits)))
 		return false
 	Game.credits -= cost
 	Game.factory.add(type, x, y, dir)
@@ -114,7 +114,7 @@ func remove(x: int, y: int) -> bool:
 	return true
 
 
-## Build one thing. Checks the whole outline and swaps out belts underneath.
+## Build one thing. Checks the whole outline and swaps out paths underneath.
 func place(type: int, x: int, y: int, dir: int) -> bool:
 	if not PlanetMap.inside(x, y) or PlanetMap.is_ship(x, y):
 		return false
@@ -160,7 +160,7 @@ func clear_rock(x: int, y: int) -> void:
 		return
 	var cost := clearing_price()
 	if Game.credits < cost:
-		Game.say("Clearing that costs %s credits." % Data.short_number(cost))
+		Game.say("Clearing that costs %s gold." % Data.short_number(cost))
 		return
 	Game.credits -= cost
 	Game.map.terrain[i] = ""
@@ -181,6 +181,8 @@ func open_stroke() -> void:
 
 
 func close_stroke() -> void:
+	if stroke_open:
+		_finish_loop()
 	if stroke_open and not _stroke.is_empty():
 		_undo.append(_stroke)
 		if _undo.size() > 60:
@@ -277,9 +279,11 @@ func drag_to(tool: int, tile: Vector2i) -> void:
 
 func _drag_belt(next: Vector2i, dir: int) -> void:
 	var there := Game.factory.at(next.x, next.y)
-	var ship := PlanetMap.is_ship(next.x, next.y)
+	if PlanetMap.is_ship(next.x, next.y) or (there and not there.is_path()):
+		Game.say("Paths go past benches and the tower, not into them.")
+		return
 	var here := Game.factory.at(_last.x, _last.y)
-	var blocked := "" if there or ship else why_not(Data.BELT, next.x, next.y)
+	var blocked := "" if there else why_not(Data.BELT, next.x, next.y)
 	if blocked:
 		if _gap.is_empty():
 			_gap = {"x": _last.x, "y": _last.y, "dir": dir if here and here.type == Data.BELT else -1}
@@ -288,22 +292,58 @@ func _drag_belt(next: Vector2i, dir: int) -> void:
 		Game.say(blocked)
 		return
 	if not _gap.is_empty():
-		_bridge(next, dir, there != null or ship)
+		_bridge(next, dir, there != null)
 		return
 	if here and here.type == Data.BELT:
 		var ours := _stroke.any(func(s: Dictionary) -> bool: return s.placed and s.placed[1] == here.x and s.placed[2] == here.y)
 		if not ours and _heading >= 0 and here.dir % 2 != dir % 2:
-			if _heading == dir:  # Straight across somebody else's belt.
+			if _heading == dir:  # Straight across somebody else's path.
 				place(Data.CROSSING, here.x, here.y, 0)
 		else:
 			place(Data.BELT, here.x, here.y, dir)
 	elif here and here.type == Data.EXTRACTOR and _heading < 0:
 		place(Data.EXTRACTOR, here.x, here.y, dir)
-	if not there and not ship:
+	if not there:
 		place(Data.BELT, next.x, next.y, dir)
 
 
-## The drag came back to solid ground: span the gap with a pair of lifts if they reach.
+## If the line you drew ends close to where it began, lay the last few tiles so that the loop closes.
+func _finish_loop() -> void:
+	const NEAR := 3
+	var drawn := _stroke.filter(func(s: Dictionary) -> bool: return s.placed and s.placed[0] == Data.BELT)
+	if drawn.size() < 4:
+		return
+	var first := Vector2i(drawn[0].placed[1], drawn[0].placed[2])
+	var last := Game.factory.at(drawn[-1].placed[1], drawn[-1].placed[2])
+	if not last or last.type != Data.BELT or Game.factory.at(first.x, first.y) == null:
+		return
+	var ahead := Game.factory.at(last.x + Data.DX[last.dir], last.y + Data.DY[last.dir])
+	var from := Vector2i(last.x, last.y)
+	var gap := first - from
+	if (ahead and ahead.is_path()) or absi(gap.x) + absi(gap.y) > NEAR:
+		return
+	for corner: Vector2i in [Vector2i(first.x, from.y), Vector2i(from.x, first.y)]:
+		var route := _straight(from, corner) + _straight(corner, first)
+		if route.is_empty() or not route.slice(0, -1).all(func(t: Vector2i) -> bool:
+				return Game.factory.at(t.x, t.y) == null and not why_not(Data.BELT, t.x, t.y)):
+			continue
+		var at := from
+		for t: Vector2i in route:
+			place(Data.BELT, at.x, at.y, [Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT, Vector2i.UP].find(t - at))
+			at = t
+		return
+
+
+## The tiles after a, up to and with b, which must be in line with it.
+func _straight(a: Vector2i, b: Vector2i) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	while a != b:
+		a += (b - a).sign()
+		out.append(a)
+	return out
+
+
+## The drag came back to solid ground: span the gap with a pair of ziplines if they reach.
 func _bridge(next: Vector2i, dir: int, taken: bool) -> void:
 	var from := _gap
 	_gap = {}
@@ -314,6 +354,6 @@ func _bridge(next: Vector2i, dir: int, taken: bool) -> void:
 		if place(Data.LIFT, from.x, from.y, dir) and not place(Data.LIFT, next.x, next.y, dir):
 			place(Data.BELT, from.x, from.y, dir)
 	elif straight and reach > Data.LIFT_RANGE:
-		Game.say("That gap is too wide for one lift. Six tiles is the limit.")
+		Game.say("That gap is too wide for one zipline. Six tiles is the limit.")
 	elif not taken:
 		place(Data.BELT, next.x, next.y, dir)

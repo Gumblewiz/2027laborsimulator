@@ -63,9 +63,9 @@ func rebuild() -> void:
 	%Details.visible = not Game.order_folded
 	var done := c.orders_filled % 4 if c.orders_filled < 20 else 4
 	for i in 4:
-		%Pips.get_child(i).color = Color("e3b02c") if i < done else Color("3f413c")
-	%Clearance.text = Game.planet().name + (", clearance %d of 5" % (c.clearance + 1) if c.orders_filled < 16
-		else ", final inspection" if c.orders_filled < 20 else ", fully compliant")
+		%Pips.get_child(i).color = Color("e3b02c") if i < done else Color("523a29")
+	%Clearance.text = Game.planet().name + (", trust %d of 5" % (c.clearance + 1) if c.orders_filled < 16
+		else ", last orders" if c.orders_filled < 20 else ", all done")
 	_shortfall = Game.book.shortfall()
 	_show_recipe()
 	refresh()
@@ -80,14 +80,14 @@ func refresh() -> void:
 			need = card.need
 	%Need.visible = need == "land" or Data.LICENCES.has(need)
 	if need == "land":
-		%Need.text = "Show me the land"
+		%Need.text = "Show me the plot"
 		%Need.disabled = false
 	elif %Need.visible:
-		%Need.text = "Buy %s for %d favor" % [Data.licence_short_name(need).to_lower(), Data.LICENCES[need].cost]
+		%Need.text = "Buy scroll: %s, %d favor" % [Data.licence_short_name(need).to_lower(), Data.LICENCES[need].cost]
 		%Need.disabled = not Game.can_buy_licence(need)
 	%Fee.visible = _shortfall > 0
 	if _shortfall:
-		%Fee.text = "Pay the council %s credits for %s favor" % [Data.short_number(Game.council_price()), Data.favor_text(_shortfall)]
+		%Fee.text = "Pay the toll troll %s gold for %s favor" % [Data.short_number(Game.council_price()), Data.favor_text(_shortfall)]
 		%Fee.disabled = Game.credits < Game.council_price()
 
 
@@ -110,5 +110,5 @@ func _show_recipe() -> void:
 	for s in Shapes.steps(picked.code):
 		%Recipe.add_child(Ui.row([
 			Ui.picture(Art.machine(s.machine), 32), Ui.label(s.text, "Soft"), Ui.picture(Art.shape(s.out), 32)]))
-	%Recipe.add_child(Ui.row([Ui.label("One of each covers %d tiles, plus belts. You have %d open tiles." % [
+	%Recipe.add_child(Ui.row([Ui.label("One of each covers %d tiles, plus paths. You have %d open tiles." % [
 		Shapes.recipe_tiles(picked.code), Game.map.vacant(Game.factory.grid)], "Accent")]))

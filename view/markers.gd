@@ -3,8 +3,8 @@ extends Node2D
 
 const OUTLINE := preload("res://art/ui/tile_outline.png")
 const DOT := preload("res://art/ui/dot.png")
-const STENCIL := preload("res://fonts/SairaStencilOne-Regular.ttf")
-const Ship := preload("res://view/ship.gd")
+const STENCIL := preload("res://fonts/MedievalSharp.ttf")
+const Tower := preload("res://view/tower.gd")
 const LIME := Color("e3b02c")
 const RED := Color("e0322b")
 
@@ -31,7 +31,7 @@ func _on_sold(credits: float) -> void:
 func _on_order_filled() -> void:
 	for i in 40:
 		_sparks.append({"at": Vector2(58.5, 58.5), "speed": Vector2(randf_range(-7, 7), -randf() * 13), "life": 1.3,
-			"color": Color(["ffcf6b", "f2704f", "e3b02c", "ffe9c4"][i % 4])})
+			"color": Color(["ffcf6b", "b57bff", "9be86a", "ffe9c4"][i % 4])})
 
 
 func _process(delta: float) -> void:
@@ -62,7 +62,7 @@ func _draw() -> void:
 		_draw_held(at)
 	for p in _pops:
 		var age: float = Game.factory.time - p.time
-		Ship.write(self, STENCIL, p.text, Vector2(58.5 + p.x, 56.9 - age * 1.3), 0.42, Color(LIME, 1 - age), world.zoom, 0.12)
+		Tower.write(self, STENCIL, p.text, Vector2(58.5 + p.x, 56.4 - age * 1.3), 0.42, Color(LIME, 1 - age), world.zoom, 0.12)
 	for s in _sparks:
 		draw_rect(Rect2(s.at, Vector2(0.09, 0.09)), s.color)
 
@@ -76,12 +76,7 @@ func _draw_held(at: Vector2i) -> void:
 	var dir := Game.builder.rotation
 	var fits := not Game.builder.why_not(world.tool, at.x, at.y) and Game.credits >= Game.builder.price_at(world.tool, at.x, at.y)
 	var box := Rect2(Machine.bounds(world.tool, at.x, at.y, dir))
-	if world.tool == Data.BELT:  # The belt picture points right, so turn it.
-		draw_set_transform(box.get_center(), dir * PI / 2)
-		draw_texture_rect(Art.machine(Data.BELT), Rect2(-0.5, -0.5, 1, 1), false, Color(1, 1, 1, 0.65))
-		draw_set_transform(Vector2.ZERO)
-	else:
-		draw_texture_rect(Art.machine(world.tool, dir), box, false, Color(1, 1, 1, 0.65))
+	draw_texture_rect(Art.machine(world.tool, dir), box.grow_side(SIDE_TOP, Art.HEADROOM), false, Color(1, 1, 1, 0.65))
 	for c in Machine.cells_for(world.tool, at.x, at.y, dir):
 		_outline(c, LIME if fits else RED)
 	if world.mode == World.Mode.AIM:
@@ -98,6 +93,4 @@ func _draw_loupe(fits: bool) -> void:
 	draw_texture_rect(DOT, Rect2(at - Vector2(r, r), Vector2(r, r) * 2), false, Color("232422"))
 	var tex := Art.machine(world.tool, Game.builder.rotation)
 	var size := tex.get_size() * 52 / world.zoom / maxf(tex.get_width(), tex.get_height())
-	draw_set_transform(at, Game.builder.rotation * PI / 2 if world.tool == Data.BELT else 0.0)
-	draw_texture_rect(tex, Rect2(-size / 2, size), false)
-	draw_set_transform(Vector2.ZERO)
+	draw_texture_rect(tex, Rect2(at - size / 2, size), false)

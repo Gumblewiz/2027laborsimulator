@@ -62,7 +62,7 @@ focus_mode = 3
 [node name="GoHome" type="Button" parent="Root/Dock/ViewButtons"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(52, 52)
-text = "Ship"
+text = "Tower"
 focus_mode = 3
 
 [node name="Selection" type="PanelContainer" parent="Root/Dock" groups=["panels"]]
@@ -103,7 +103,7 @@ theme_override_constants/separation = 5
 [node name="Divider" type="ColorRect" parent="Root/Dock/Toolbar/Box"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(2, 0)
-color = Color(0.2471, 0.2549, 0.2353, 1)
+color = Color(0.3216, 0.2275, 0.1608, 1)
 
 [node name="Actions" type="HBoxContainer" parent="Root/Dock/Toolbar/Box"]
 unique_name_in_owner = true
@@ -165,7 +165,7 @@ unique_name_in_owner = true
 [node name="Brand" type="Label" parent="Root/TopBar/Column/Margin/Rows/Row"]
 unique_name_in_owner = true
 theme_type_variation = &"Brand"
-text = "Tribute factory"
+text = "Goblin rune factory"
 
 [node name="Credits" type="Label" parent="Root/TopBar/Column/Margin/Rows/Row"]
 unique_name_in_owner = true
@@ -225,7 +225,7 @@ focus_mode = 3
 custom_minimum_size = Vector2(44, 44)
 theme_type_variation = &"TabButton"
 toggle_mode = true
-text = "Planets"
+text = "Lands"
 focus_mode = 3
 
 [node name="Glory" type="Button" parent="Root/TopBar/Column/Margin/Rows/Row/Tabs"]
@@ -246,7 +246,7 @@ focus_mode = 3
 custom_minimum_size = Vector2(44, 44)
 theme_type_variation = &"RedButton"
 toggle_mode = true
-text = "Coupon"
+text = "Turnip"
 focus_mode = 3
 
 [node name="NarrowTabs" type="HFlowContainer" parent="Root/TopBar/Column/Margin/Rows"]

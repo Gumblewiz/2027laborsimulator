@@ -1,8 +1,8 @@
 class_name Machine
 extends RefCounted
-## One belt or machine standing on the floor.
+## One path tile or workbench standing on the ground.
 
-## A place where shapes enter or leave: the tile, and the direction they travel.
+## A place where runes enter or leave: the tile, and the direction they travel.
 class Port:
 	var x: int
 	var y: int
@@ -13,18 +13,31 @@ class Port:
 		y = py
 		dir = d
 
-## A shape riding on a tile. progress runs from 0 at the back edge to 1 at the front.
-class Item:
-	var code: String
-	var progress: float
-	var dir: int
+## A goblin on a path tile. progress runs from 0 at the back edge to 1 at the front.
+class Goblin:
+	static var born := 0
 
-	func _init(c: String, p: float, d: int) -> void:
-		code = c
+	var code := ""                   ## The rune or ink in its hands. "" if they are empty.
+	var progress: float
+	var dir: int                     ## The way it was walking when it stepped on this tile.
+	var traded := false              ## It has looked around for benches on this tile.
+	var number: int                  ## Drawing only: picks its clothes and its step.
+
+	func _init(p: float, d: int) -> void:
 		progress = p
 		dir = d
+		number = born
+		born += 1
 
-## A neighbour that feeds this belt, and the tile and direction it feeds from.
+## Paths that lead back to where they start, and the goblins who walk them.
+class Loop:
+	var tiles: Array = []            ## [Machine, direction] pairs. The direction only matters on footbridges.
+	var wanted := 0                  ## How many goblins should walk here.
+	var walking := 0
+	var laden := 0                   ## How many of them carry something.
+	var has_bench := false           ## Fetches from a bench, not only from pits.
+
+## A path that leads onto this one, and the tile and direction it feeds from.
 class Source:
 	var machine: Machine
 	var x: int
@@ -39,29 +52,31 @@ var cells: Array[Vector2i] = []
 var inputs: Array[Port] = []
 var outputs: Array[Port] = []
 
-# Belts, crossings, splitters and lifts carry items in queues, front one first.
-var queue: Array[Item] = []
-var queue2: Array[Item] = []        ## Crossings only: the up and down line.
+# Paths, footbridges, signposts and ziplines hold goblins in queues, front one first.
+var queue: Array[Goblin] = []
+var queue2: Array[Goblin] = []      ## Footbridges only: the up and down line.
 var sources: Array[Source] = []
-var bend := 0                       ## Belts only: 0 straight, 1 and 3 curves.
-var last_dir := -1                  ## Who went last, so that feeders take turns.
-var held := false                   ## The front shape is waiting to leave.
-var jammed := false
-var next_out := 0                   ## Splitters only.
+var loop: Loop = null               ## Null if goblins cannot get back from here. They stay away then.
+var loop2: Loop = null              ## Footbridges only: the up and down line.
+var joins := 0                      ## Drawing only: which sides the path runs on to, one bit for each direction.
+var last_dir := -1                  ## Who went last, so that side paths take turns.
+var next_out := 0                   ## Signposts only.
 
-# Machines take shapes into slots, work, and hold the result until it can leave.
+# Benches take runes into slots, work, and hold the result until it can leave.
 var slots: Array = [[], []]
 var ready: Array = []               ## Results: [code, Port].
 var working: Array = []             ## The same, while the work goes on.
 var is_working := false
+var job := ""                       ## Drawing only: what is being made.
 var countdown := 0.0
-var clash := false                  ## Fusers and stackers: a piece is waiting that cannot join its partner.
+var clash := false                  ## Joining and stacking benches: a piece is waiting that cannot join its partner.
+var waiting := 0.0                  ## Seconds that a result has lain here.
 var pulse := 0.0                    ## Drawing only: the little bump when something happens.
 
-# Lifts.
+# Ziplines.
 var lift_to: Machine = null
 var lift_span := 0
-var cable: Array[Item] = []
+var cable: Array[Goblin] = []
 
 
 func _init(t: int, px: int, py: int, d: int) -> void:
@@ -82,9 +97,25 @@ func covers_several() -> bool:
 	return Data.FOOTPRINTS.has(type)
 
 
+## Something goblins walk on, rather than a bench they work at.
+func is_path() -> bool:
+	return Data.is_path(type)
+
+
+## The goblins crossing this tile in a direction.
+func line(d: int) -> Array[Goblin]:
+	return queue2 if type == Data.CROSSING and d % 2 else queue
+
+
+func loop_for(d: int) -> Loop:
+	return loop2 if type == Data.CROSSING and d % 2 else loop
+
+
 func forget() -> void:
 	sources.clear()
 	lift_to = null
+	loop = null
+	loop2 = null
 
 
 static func step(px: int, py: int, d: int, forward: int, right: int) -> Vector2i:
@@ -102,7 +133,7 @@ static func cells_for(t: int, px: int, py: int, d: int) -> Array[Vector2i]:
 	return out
 
 
-## The smallest rectangle round a machine, in tiles.
+## The smallest rectangle round a bench, in tiles.
 static func bounds(t: int, px: int, py: int, d: int) -> Rect2i:
 	var r := Rect2i(px, py, 1, 1)
 	for c in cells_for(t, px, py, d):

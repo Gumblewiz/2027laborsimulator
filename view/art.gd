@@ -3,6 +3,7 @@ class_name Art
 ## they are needed, from the pieces in res://art/shapes.
 
 const CELL := 96
+const HEADROOM := 0.35                ## Bench pictures are this much taller than the bench, for the goblins' heads.
 const _KINDS := "CSTFDXOE"
 const _COLORS := "urybopgw"
 
@@ -13,7 +14,7 @@ static var _seams: Image
 static var _dyes: Image
 
 
-static func _file(path: String) -> Texture2D:
+static func file(path: String) -> Texture2D:
 	if not _files.has(path):
 		_files[path] = load("res://art/" + path)
 	return _files[path]
@@ -67,24 +68,20 @@ static func _draw_layer(img: Image, layer: String, depth: int) -> void:
 
 
 static func machine(type: int, dir := 0) -> Texture2D:
-	if type == Data.BELT:
-		return _file("machines/belt_icon.png")
-	if type == Data.CROSSING or type == Data.VOID:
-		dir = 0
-	return _file("machines/%s_%d.png" % [Data.MACHINES[type].id, dir])
+	return file("machines/%s_%d.png" % [Data.MACHINES[type].id, dir])
 
 
 static func planet(id: int) -> Texture2D:
-	return _file("planets/%d.png" % id)
+	return file("planets/%d.png" % id)
 
 
 static func rock(kind: String, planet_id: int, x: int, y: int) -> Texture2D:
-	return _file("terrain/%s_%d_%d.png" % ["loose" if kind == "r" else "tall", planet_id, (x * 7 + y * 13) % 3])
+	return file("terrain/%s_%d_%d.png" % ["loose" if kind == "r" else "tall", planet_id, (x * 7 + y * 13) % 3])
 
 
 static func portrait(overlord: int) -> Texture2D:
-	return _file("portraits/%d.svg" % overlord)
+	return file("portraits/%d.svg" % overlord)
 
 
 static func pontoon() -> Texture2D:
-	return _file("terrain/pontoon.png")
+	return file("terrain/pontoon.png")
