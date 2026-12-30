@@ -13,7 +13,7 @@ func show_order(o: OrderBook.Order, needs: String) -> void:
 	ores = " and ".join(Game.book.missing_ores(o).map(Shapes.ore_name)) if need == "land" else ""
 	%Title.text = Data.sentence(Shapes.name_of(o.code))
 	tooltip_text = %Title.text
-	%Picture.texture = Art.shape(o.code)
+	%Picture.texture = Art.shape_icon(o.code)
 	%Picture.modulate.a = 0.5 if need else 1.0
 	%Note.theme_type_variation = "CardNoteFar" if need else "CardNote"
 	refresh()

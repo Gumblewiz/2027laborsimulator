@@ -1,17 +1,12 @@
 extends Node2D
 ## Drawn above the gloom: the machine in your hand, the selection, and money floating up.
 
-const OUTLINE := preload("res://art/ui/tile_outline.png")
-const DOT := preload("res://art/ui/dot.png")
-const STENCIL := preload("res://fonts/SairaStencilOne-Regular.ttf")
-const Ship := preload("res://view/ship.gd")
-const LIME := Color("e3b02c")
 const RED := Color("e0322b")
 
 var _pops: Array[Dictionary] = []    ## time, text, x
 var _sparks: Array[Dictionary] = []  ## at, speed, life, color
 
-@onready var world: World = %World
+@onready var world: World = World.current
 
 
 func _ready() -> void:
@@ -44,46 +39,38 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
-func _outline(tile: Vector2i, color: Color) -> void:
-	const M := 8.0 / 96
-	draw_texture_rect(OUTLINE, Rect2(tile.x - M, tile.y - M, 1 + 2 * M, 1 + 2 * M), false, color)
-
-
 func _draw() -> void:
-	if world.tool != World.NONE and world.zoom > 14:
+	if world.tool != World.NONE:
+		const PX := 1 / Pixels.TILE
 		for y in range(world.visible_tiles.position.y, world.visible_tiles.end.y + 1):
 			for x in range(world.visible_tiles.position.x, world.visible_tiles.end.x + 1):
-				draw_rect(Rect2(x - 0.035, y - 0.035, 0.07, 0.07), Color("121312", 0.2))
+				draw_rect(Rect2(x - PX, y - PX, 2 * PX, 2 * PX), Color("121312", 0.4))
 	if world.selected:
 		for c in world.selected.cells:
-			_outline(c, LIME)
+			Pixels.frame(self, c, Palette.accent)
 	var at := world.hover
 	if world.tool != World.NONE and world.mode != World.Mode.BUILD and PlanetMap.inside(at.x, at.y) and not PlanetMap.is_ship(at.x, at.y):
 		_draw_held(at)
 	for p in _pops:
 		var age: float = Game.factory.time - p.time
-		Ship.write(self, STENCIL, p.text, Vector2(58.5 + p.x, 56.9 - age * 1.3), 0.42, Color(LIME, 1 - age), world.zoom, 0.12)
+		var alpha := 1.0 if age < 0.6 else 0.5
+		Pixels.write(self, p.text, Vector2(58.5 + p.x, 56.9 - age * 1.3), Color(Palette.accent, alpha), Color("121312", alpha))
 	for s in _sparks:
-		draw_rect(Rect2(s.at, Vector2(0.09, 0.09)), s.color)
+		Pixels.dab(self, s.at.x, s.at.y, 2, 2, s.color)
 
 
 func _draw_held(at: Vector2i) -> void:
 	if world.tool == World.REMOVE:
 		var m := Game.factory.at(at.x, at.y)
 		for c in m.cells if m else [at] as Array[Vector2i]:
-			_outline(c, RED)
+			Pixels.frame(self, c, RED)
 		return
 	var dir := Game.builder.rotation
 	var fits := not Game.builder.why_not(world.tool, at.x, at.y) and Game.credits >= Game.builder.price_at(world.tool, at.x, at.y)
-	var box := Rect2(Machine.bounds(world.tool, at.x, at.y, dir))
-	if world.tool == Data.BELT:  # The belt picture points right, so turn it.
-		draw_set_transform(box.get_center(), dir * PI / 2)
-		draw_texture_rect(Art.machine(Data.BELT), Rect2(-0.5, -0.5, 1, 1), false, Color(1, 1, 1, 0.65))
-		draw_set_transform(Vector2.ZERO)
-	else:
-		draw_texture_rect(Art.machine(world.tool, dir), box, false, Color(1, 1, 1, 0.65))
+	var box := Machine.bounds(world.tool, at.x, at.y, dir)
+	Pixels.put(self, Art.machines(Game.planet_id), box.position.x, box.position.y, Art.machine_part(world.tool, dir), Color(1, 1, 1, 0.65))
 	for c in Machine.cells_for(world.tool, at.x, at.y, dir):
-		_outline(c, LIME if fits else RED)
+		Pixels.frame(self, c, Palette.accent if fits else RED)
 	if world.mode == World.Mode.AIM:
 		_draw_loupe(fits)
 
@@ -92,12 +79,8 @@ func _draw_held(at: Vector2i) -> void:
 func _draw_loupe(fits: bool) -> void:
 	var finger: Vector2 = world.pointers.values()[0] if world.pointers else Vector2.ZERO
 	var at := world.to_tiles(Vector2(finger.x, maxf(110, finger.y - 92)))
-	var r := 42 / world.zoom
-	draw_texture_rect(DOT, Rect2(at - Vector2(r, r), Vector2(r, r) * 2), false, LIME if fits else Color("f2704f"))
-	r = 38 / world.zoom
-	draw_texture_rect(DOT, Rect2(at - Vector2(r, r), Vector2(r, r) * 2), false, Color("232422"))
-	var tex := Art.machine(world.tool, Game.builder.rotation)
-	var size := tex.get_size() * 52 / world.zoom / maxf(tex.get_width(), tex.get_height())
-	draw_set_transform(at, Game.builder.rotation * PI / 2 if world.tool == Data.BELT else 0.0)
-	draw_texture_rect(tex, Rect2(-size / 2, size), false)
-	draw_set_transform(Vector2.ZERO)
+	draw_circle(at, 42 / world.zoom, Palette.accent if fits else Color("f2704f"))
+	draw_circle(at, 38 / world.zoom, Palette.panel)
+	var tex := Art.machine_icon(world.tool, Game.builder.rotation)
+	var size := Vector2.ONE * 52 / world.zoom
+	draw_texture_rect(tex, Rect2(at - size / 2, size), false)

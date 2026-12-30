@@ -1,7 +1,8 @@
 class_name World
 extends Node2D
 ## The camera, and everything you do to the floor with a mouse, finger or keyboard.
-## This node is moved and scaled so that one unit is one tile.
+## The floor itself is drawn in a small canvas, 24 pixels to a tile, that is then enlarged.
+## This script moves the camera of that canvas.
 
 signal tool_changed
 signal selection_changed
@@ -19,7 +20,7 @@ enum Mode {IDLE, PAN, AIM, BUILD, PINCH}
 static var current: World            ## The one in the running scene, for the panels.
 
 var center := Vector2(58.5, 58.5)    ## The tile in the middle of the screen.
-var zoom := 32.0                     ## Pixels per tile.
+var zoom := 48.0                     ## Pixels per tile.
 var tool := NONE
 var hover := NO_TILE
 var selected: Machine = null
@@ -28,6 +29,7 @@ var touch := false
 var mode := Mode.IDLE
 var pointers := {}                   ## Where each finger, or the mouse, is held.
 var visible_tiles := Rect2i()
+var enlarged := true                 ## False when zoomed out so far that tiles have fewer than 24 pixels.
 var toolbar_top := 10000.0          ## Where the toolbar starts. Set by the Hud.
 
 var _quick_remove := false           ## The right button removes, whatever is held.
@@ -37,7 +39,10 @@ var _pinch_moved := 0.0
 var _pinch_since := 0
 var _pinch := {}
 
+@onready var canvas: SubViewport = %Canvas
+@onready var floor_layer: Node2D = %Floor
 @onready var markers: Node2D = %Markers
+@onready var screen: Sprite2D = %Screen
 
 
 func _enter_tree() -> void:
@@ -79,9 +84,18 @@ func _held(a: Key, b: Key) -> float:
 func _place_camera() -> void:
 	center = center.clamp(Vector2.ZERO, Vector2.ONE * Data.SIZE)
 	var view := get_viewport_rect().size
-	scale = Vector2.ONE * zoom
-	position = view / 2 - center * zoom
-	markers.transform = transform
+	var density := get_window().content_scale_factor
+	enlarged = zoom * density >= Pixels.TILE * 0.99
+	var tile := Pixels.TILE if enlarged else zoom * density  # Canvas pixels per tile.
+	var corner := (center - view / 2 / zoom) * tile
+	var whole := corner.floor() if enlarged else corner
+	canvas.size = Vector2i((view / zoom * tile).ceil()) + Vector2i(2, 2)
+	canvas.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST if enlarged \
+			else Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	floor_layer.transform = Transform2D(0, Vector2.ONE * tile, 0, -whole)
+	markers.transform = floor_layer.transform
+	screen.scale = Vector2.ONE * zoom / tile
+	screen.position = (whole - corner) * zoom / tile
 	var from := Vector2i(to_tiles(Vector2.ZERO).floor())
 	var to := Vector2i(to_tiles(view).floor()) + Vector2i.ONE
 	visible_tiles = Rect2i(from, to - from).intersection(Rect2i(0, 0, Data.SIZE, Data.SIZE))

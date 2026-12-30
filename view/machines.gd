@@ -1,18 +1,14 @@
 extends Node2D
 ## Machines, their lamps and smoke, and the cables between lifts.
 
-const DOT := preload("res://art/ui/dot.png")
-const ITEM := 0.52
+const PX := 1 / Pixels.TILE
+const DARK := Color("121312")
 
-@onready var world: World = get_parent()
+@onready var world: World = World.current
 
 
 func _process(_delta: float) -> void:
 	queue_redraw()
-
-
-func _dot(x: float, y: float, r: float, color: Color) -> void:
-	draw_texture_rect(DOT, Rect2(x - r, y - r, r * 2, r * 2), false, color)
 
 
 func _draw() -> void:
@@ -33,35 +29,47 @@ func _draw() -> void:
 
 
 func _draw_machine(m: Machine) -> void:
-	var box := Rect2(Machine.bounds(m.type, m.x, m.y, m.dir))
-	var swell := 1 + m.pulse * (0.04 if m.covers_several() else 0.08)
-	draw_texture_rect(Art.machine(m.type, m.dir), Rect2(box.get_center() - box.size * swell / 2, box.size * swell), false)
+	var box := Machine.bounds(m.type, m.x, m.y, m.dir)
+	var hop := PX if m.pulse > 0.4 else 0.0
+	Pixels.put(self, Art.machines(Game.planet_id), box.position.x, box.position.y - hop, Art.machine_part(m.type, m.dir))
 	if m.type == Data.EXTRACTOR:
-		draw_texture_rect(Art.shape(Game.map.deposits[PlanetMap.at(m.x, m.y)]), Rect2(m.x + 0.56, m.y + 0.54, 0.36, 0.36), false)
+		Pixels.put(self, Art.shape(Game.map.deposits[PlanetMap.at(m.x, m.y)], Art.ON_MACHINE), m.x + 13 * PX, m.y + 13 * PX - hop)
 	if Data.MACHINES[m.type].time > 0:  # Green: working. Red: nowhere to put the result, or pieces that do not fit.
-		var stuck := (not m.ready.is_empty() and m.pulse <= 0) or (m.clash and not m.is_working)
+		var stuck := m.clash or (not m.ready.is_empty() and m.pulse <= 0)
 		var color := Color("ff3b22") if stuck else Color("8fdc6a") if m.is_working else Color("4b4b44")
+		Pixels.dab(self, m.x + 2 * PX, m.y + 2 * PX, 5, 5, DARK)
+		Pixels.dab(self, m.x + 3 * PX, m.y + 3 * PX, 3, 3, color)
 		if stuck or m.is_working:
-			_dot(m.x + 0.19, m.y + 0.2, 0.17, Color(color, 0.27))
-		_dot(m.x + 0.19, m.y + 0.2, 0.1, Color("121312"))
-		_dot(m.x + 0.19, m.y + 0.2, 0.065, color)
+			Pixels.dab(self, m.x + 3 * PX, m.y + 3 * PX, 1, 1, Color(1, 1, 1, 0.6))
 
 
 func _draw_smoke(m: Machine) -> void:
+	var color := Color(Data.FACTIONS[Game.planet_id].smoke)
 	for k in 2:
 		var a := fmod(Game.factory.time * 0.45 + (m.x * 7 + m.y * 13) % 10 / 10.0 + k / 2.0, 1)
-		_dot(m.x + 0.74 + a * 0.25, m.y + 0.1 - a * 0.75, 0.06 + a * 0.17, Color("1c1b19", 0.3 * (1 - a)))
+		color.a = 0.36 if a < 0.4 else 0.24 if a < 0.7 else 0.12
+		Pixels.puff(self, m.x + 0.74 + a * 0.25, m.y + 0.1 - a * 0.75, roundi(3 + a * 8), color)
 
 
 func _draw_cable(m: Machine) -> void:
-	var from := Vector2(m.x + 0.5, m.y + 0.29)
-	var to := Vector2(m.lift_to.x + 0.5, m.lift_to.y + 0.29)
-	draw_line(from + Vector2(0, 0.4), to + Vector2(0, 0.4), Color(0, 0, 0, 0.47), 0.1)
-	for side: float in [-0.13, 0.13]:
-		var off := Vector2(Data.DY[m.dir], Data.DX[m.dir]) * side
-		draw_line(from + off, to + off, Color("121312"), 0.07)
-		draw_line(from + off, to + off, Color("b3ad9b"), 0.025)
+	const HALF := Art.ON_BELT / 2.0 / Pixels.TILE
+	var x := minf(m.x, m.lift_to.x) + 0.5
+	var y := minf(m.y, m.lift_to.y) + 0.29
+	var length := (m.lift_span + 1) * Pixels.TILE
+	var flat := m.dir % 2 == 0
+	_strip(x, y + 0.4, 0 if flat else -1, length, 2, flat, Color(0, 0, 0, 0.47))
+	for side: int in [-4, 3]:
+		_strip(x, y, side - 1, length, 3, flat, DARK)
+		_strip(x, y, side, length, 1, flat, Color("b3ad9b"))
 	for item in m.cable:
-		draw_texture_rect(Art.shape(item.code), Rect2(
-			m.x + 0.5 + Data.DX[m.dir] * (item.progress + 0.5) - ITEM / 2,
-			m.y + 0.4 + Data.DY[m.dir] * (item.progress + 0.5) - ITEM / 2, ITEM, ITEM), false)
+		Pixels.put(self, Art.shape(item.code, Art.ON_BELT),
+			m.x + 0.5 + Data.DX[m.dir] * (item.progress + 0.5) - HALF,
+			m.y + 0.4 + Data.DY[m.dir] * (item.progress + 0.5) - HALF)
+
+
+## A line of pixels, moved sideways by some.
+func _strip(x: float, y: float, side: int, length: float, width: int, flat: bool, color: Color) -> void:
+	if flat:
+		Pixels.dab(self, x, y + side * PX, length, width, color)
+	else:
+		Pixels.dab(self, x + side * PX, y, width, length, color)

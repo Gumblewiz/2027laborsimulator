@@ -1,14 +1,9 @@
 extends Node2D
 ## Belts, crossings and the shapes riding on them, plus the glint on liquids.
 
-const SHEET := preload("res://art/machines/belts.png")   ## 8 frames across; 4 directions x 3 bends down.
-const CROSSING := preload("res://art/machines/cross_0.png")
-const DOT := preload("res://art/ui/dot.png")
-const ITEM := 0.52
-
 var _glints: Array[Vector3] = []     ## x, y and a phase for each tile that glitters.
 
-@onready var world: World = get_parent()
+@onready var world: World = World.current
 
 
 func _ready() -> void:
@@ -35,24 +30,25 @@ func _find_glints() -> void:
 func _draw() -> void:
 	var view := world.visible_tiles
 	var time := Game.factory.time
-	if world.zoom > 14:
-		var color := Color(Data.LOOKS[Game.planet_id].liquid[2])
-		for g in _glints:
-			if view.has_point(Vector2i(int(g.x), int(g.y))):
-				color.a = 0.16 + 0.3 * maxf(0, sin(time * 1.1 + g.z * 40))
-				draw_texture_rect(DOT, Rect2(g.x + 0.2 + sin(time * 0.5 + g.z * 20) * 0.18, g.y + g.z - 0.05, 0.6, 0.1), false, color)
+	var color := Color(Data.LOOKS[Game.planet_id].liquid[2])
+	for g in _glints:
+		if view.has_point(Vector2i(int(g.x), int(g.y))):
+			color.a = 0.16 + 0.3 * maxf(0, sin(time * 1.1 + g.z * 40))
+			var x := g.x + 0.2 + sin(time * 0.5 + g.z * 20) * 0.18
+			Pixels.dab(self, x, g.y + g.z, 12, 1, color)
+			Pixels.dab(self, x + 0.15, g.y + g.z + 0.08, 6, 1, color)
+	var belts := Art.belts(Game.planet_id)
+	var machines := Art.machines(Game.planet_id)
 	var frame := int(time * Game.factory.belt_speed * 16) % 8
 	var shown: Array[Machine] = []
 	for m in Game.factory.machines:
 		if not Data.is_belt(m.type) or not view.has_point(Vector2i(m.x, m.y)):
 			continue
 		shown.append(m)
-		var tile := Rect2(m.x, m.y, 1.01, 1.01)
 		if m.type == Data.CROSSING:
-			draw_texture_rect(CROSSING, tile, false)
+			Pixels.put(self, machines, m.x, m.y, Art.machine_part(Data.CROSSING, 0))
 		else:
-			var row: int = m.dir * 3 + [0, 1, 0, 2][m.bend]
-			draw_texture_rect_region(SHEET, tile, Rect2((0 if m.jammed else frame) * 128 + 16, row * 128 + 16, 96, 96))
+			Pixels.put(self, belts, m.x, m.y, Art.belt_part(m.dir, m.bend, 0 if m.jammed else frame))
 	for m in shown:
 		for item in m.queue:
 			_draw_item(m, item, m.dir if m.type == Data.BELT else item.dir)
@@ -62,7 +58,7 @@ func _draw() -> void:
 
 ## A shape comes in from the way it was going, and leaves the way the belt goes.
 func _draw_item(m: Machine, item: Machine.Item, out_dir: int) -> void:
+	const HALF := Art.ON_BELT / 2.0 / Pixels.TILE
 	var d := item.dir if item.progress < 0.5 else out_dir
 	var k := item.progress - 0.5
-	draw_texture_rect(Art.shape(item.code), Rect2(
-		m.x + 0.5 + Data.DX[d] * k - ITEM / 2, m.y + 0.5 + Data.DY[d] * k - ITEM / 2, ITEM, ITEM), false)
+	Pixels.put(self, Art.shape(item.code, Art.ON_BELT), m.x + 0.5 + Data.DX[d] * k - HALF, m.y + 0.5 + Data.DY[d] * k - HALF)
