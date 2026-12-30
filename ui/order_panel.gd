@@ -63,7 +63,7 @@ func rebuild() -> void:
 	%Details.visible = not Game.order_folded
 	var done := c.orders_filled % 4 if c.orders_filled < 20 else 4
 	for i in 4:
-		%Pips.get_child(i).color = Color("e3b02c") if i < done else Color("3f413c")
+		%Pips.get_child(i).color = Palette.accent if i < done else Palette.button
 	%Clearance.text = Game.planet().name + (", clearance %d of 5" % (c.clearance + 1) if c.orders_filled < 16
 		else ", final inspection" if c.orders_filled < 20 else ", fully compliant")
 	_shortfall = Game.book.shortfall()
@@ -109,6 +109,6 @@ func _show_recipe() -> void:
 		return
 	for s in Shapes.steps(picked.code):
 		%Recipe.add_child(Ui.row([
-			Ui.picture(Art.machine(s.machine), 32), Ui.label(s.text, "Soft"), Ui.picture(Art.shape(s.out), 32)]))
+			Ui.picture(Art.machine_icon(s.machine), 32), Ui.label(s.text, "Soft"), Ui.picture(Art.shape(s.out), 32)]))
 	%Recipe.add_child(Ui.row([Ui.label("One of each covers %d tiles, plus belts. You have %d open tiles." % [
 		Shapes.recipe_tiles(picked.code), Game.map.vacant(Game.factory.grid)], "Accent")]))

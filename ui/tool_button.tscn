@@ -9,7 +9,9 @@ toggle_mode = true
 script = ExtResource("1")
 focus_mode = 3
 
-[node name="Column" type="VBoxContainer" parent="."]
+[node name="Column" type="BoxContainer" parent="."]
+unique_name_in_owner = true
+vertical = true
 mouse_filter = 2
 offset_top = 4.0
 offset_bottom = -4.0

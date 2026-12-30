@@ -40,9 +40,15 @@ func refresh() -> void:
 	%Picture.modulate = Color(0.2, 0.2, 0.2) if button_pressed and tool == World.NONE else Color.WHITE
 
 
-## On small screens the four actions shrink to their pictures.
-func set_compact(on: bool, width := 76.0) -> void:
-	%Title.visible = not on
-	%Price.visible = not on
-	custom_minimum_size = Vector2(width, 44 if on else 88)
-	%Picture.custom_minimum_size = Vector2(28, 28) if on else Vector2(40, 40)
+enum { TALL, WIDE, BARE }
+
+
+## Name under the picture, name beside it, or only the picture.
+func set_shape(shape: int, width: float) -> void:
+	%Column.vertical = shape == TALL
+	%Column.add_theme_constant_override("separation", 0 if shape == TALL else 4)
+	%Title.visible = shape != BARE
+	%Price.visible = shape == TALL
+	custom_minimum_size = Vector2(width, 88 if shape == TALL else 48)
+	%Picture.custom_minimum_size = Vector2.ONE * (40 if shape == TALL else 26)
+	theme_type_variation = "WideToolButton" if shape == WIDE else "ToolButton"

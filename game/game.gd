@@ -16,7 +16,7 @@ const TICK := 1.0 / 30
 const SAVE_EVERY := 10.0
 const START_CREDITS := 40.0
 const GLORY_STEP := 4e5
-const OLD_SHIFTS := ["cut", "rot", "fuse", "paint", "mix", "evo"]  ## What Longer shifts sped up in older saves.
+const OLD_SHIFTS := ["cut", "rot", "rol", "fuse", "stack", "paint", "mix", "evo"]  ## What Longer shifts sped up in older saves.
 
 var credits := START_CREDITS
 var tour_credits := 0.0              ## Earned since the last new tour.
@@ -66,6 +66,7 @@ func _ready() -> void:
 	if not (FileAccess.file_exists(SAVE_PATH) and load_text(FileAccess.get_file_as_string(SAVE_PATH))):
 		if FileAccess.file_exists(SAVE_PATH):  # Never overwrite a save we could not read.
 			DirAccess.rename_absolute(SAVE_PATH, "user://save-unreadable-%d.json" % int(Time.get_unix_time_from_system()))
+			announced.emit.call_deferred("A new colony", "Your last save was made for older rules, so you start fresh. A copy of it is kept.")
 		_open_planet()
 
 
@@ -194,7 +195,6 @@ func _tune() -> void:
 	factory.dig_speed = p.get("dig", 1.0) * (1 + 0.2 * upgrades.ext) * _overclock()
 	for type in Data.MACHINES.size():
 		factory.machine_speeds[type] = p.get("process", 1.0) * (1 + 0.2 * upgrades.get(Data.MACHINES[type].id, 0)) * _overclock()
-	factory.max_layers = layers_unlocked()
 	factory.dye_speed = p.get("dye", 1.0)
 	factory.licences = licences
 
@@ -233,6 +233,7 @@ func complete(o: OrderBook.Order) -> void:
 	# Untouched orders for shapes they have had by now are withdrawn.
 	c.orders.assign(c.orders.filter(func(x: OrderBook.Order) -> bool:
 		return x != o and (x.delivered > 0 or book.times(x.code) == 0)))
+	book.age_orders()
 	var text := "%s %s %s credits and %s favor." % [Data.OVERLORDS[o.overlord], "pay" if o.overlord == 2 else "pays",
 		Data.short_number(reward), Data.favor_text(paid) if paid else "no"]
 	if repeat and book.pays(o):
@@ -252,7 +253,6 @@ func complete(o: OrderBook.Order) -> void:
 	if not extra and not repeat:
 		extra = " " + Data.REWARD_LINES[c.orders_filled % Data.REWARD_LINES.size()]
 	text += extra
-	book.rotate_new_looks()
 	book.fill(o.code)
 	if not book.pays(o):
 		text += " They will not ask for this shape again."
@@ -310,29 +310,12 @@ func licence_unlocked(key: String) -> bool:
 ## What must come before this licence, as text. "" if it is for sale.
 func licence_lock(key: String) -> String:
 	var info: Dictionary = Data.LICENCES[key]
-	var far: int = info.get("planet", 0)
-	if farthest_planet() < far:
-		return "Unlock a new planet first." if far == 1 else "Unlock %s first." % Data.PLANETS[far].name
+	var text := ""
 	if info.has("needs") and not licences.has(info.needs):
-		return "Needs the %s first." % Data.licence_short_name(info.needs).to_lower().split(" and")[0]
-	return ""
-
-
-## The highest number among the planets you have charted.
-func farthest_planet() -> int:
-	return charted.max()
-
-
-## How many layers the planets you have reached let you stack.
-func layers_unlocked() -> int:
-	var n := 1
-	for id in farthest_planet() + 1:
-		n = maxi(n, Data.PLANETS[id].get("stack", 1))
-	return n
-
-
-func stack_limit(with: Dictionary = licences) -> int:
-	return layers_unlocked() if with.has("stack") else 1
+		text = "Needs the %s first." % Data.licence_short_name(info.needs).to_lower().split(" and")[0]
+	if info.has("planet") and not charted.has(info.planet):
+		text += " Sold once you reach %s." % Data.PLANETS[info.planet].name
+	return text.strip_edges()
 
 
 func can_buy_licence(key: String) -> bool:
@@ -455,11 +438,9 @@ func can_chart(id: int) -> bool:
 func travel(id: int) -> void:
 	if id == planet_id:
 		return
-	var news := ""
 	if not charted.has(id):
 		if not can_chart(id):
 			return
-		news = planet_unlocks(id)
 		favor = Data.tenth(favor - Data.PLANETS[id].cost)
 		charted.append(id)
 	_stow()
@@ -467,13 +448,7 @@ func travel(id: int) -> void:
 	planet_id = id
 	_open_planet()
 	save()
-	announced.emit(planet().name, " ".join([planet().about, planet().rule, news]).strip_edges() if is_new else "You are back. The colony kept working.")
-
-
-## What charting this planet opens up, as text. "" if you have been this far.
-func planet_unlocks(id: int) -> String:
-	var news := range(farthest_planet() + 1, id + 1).map(func(i: int) -> String: return Data.PLANETS[i].unlocks)
-	return "Unlocks %s." % " and ".join(news) if news else ""
+	announced.emit(planet().name, "Held by %s. %s %s" % [Data.FACTIONS[id].name, planet().about, planet().rule] if is_new else "You are back. The colony kept working.")
 
 
 ## Write the floor back into the colony, for saving or leaving.
@@ -495,11 +470,17 @@ func _open_planet() -> void:
 		colonies[planet_id] = c
 	colony = colonies[planet_id]
 	map = PlanetMap.new()
-	map.generate(planet_id, tour, colony.base, colony.owned, colony.cleared, colony.old_land)
+	map.generate(planet_id, tour, colony.base, colony.owned, colony.cleared)
 	factory = Factory.new(map)
 	factory.delivered.connect(_sell)
+	var stranded := 0
 	for m: Array in colony.machines:
-		_restore(m[0], m[1], m[2], posmod(m[3], 4))
+		if m[0] == Data.EXTRACTOR and PlanetMap.inside(m[1], m[2]) and map.deposits[PlanetMap.at(m[1], m[2])] == "":
+			stranded += 1
+		else:
+			_restore(m[0], m[1], m[2], posmod(m[3], 4))
+	for i in stranded:  # The ore under them is gone, so give the money back.
+		credits += builder.price(Data.EXTRACTOR, factory.count(Data.EXTRACTOR) + i)
 	rates = colony.rates.duplicate()
 	_arrivals = {}
 	_meter = 0
@@ -507,7 +488,6 @@ func _open_planet() -> void:
 	_opened_at = Time.get_ticks_msec() / 1000.0
 	_last_tick = Time.get_unix_time_from_system()
 	_tune()
-	book.drop_impossible()
 	if not book.is_full():
 		book.fill()
 	colony_loaded.emit()
@@ -520,8 +500,11 @@ func _restore(type: int, x: int, y: int, dir: int) -> void:
 	for c in Machine.cells_for(type, x, y, dir):
 		if not PlanetMap.inside(c.x, c.y) or PlanetMap.is_ship(c.x, c.y) or factory.at(c.x, c.y):
 			return
-	if type == Data.EXTRACTOR and map.deposits[PlanetMap.at(x, y)] == "":
-		return
+	for c in Machine.cells_for(type, x, y, dir):
+		var i := PlanetMap.at(c.x, c.y)
+		if map.terrain[i] in ["r", "x"]:  # Older saves had ore here, and so no rock.
+			map.terrain[i] = ""
+			colony.cleared.append(i)
 	factory.add(type, x, y, dir)
 
 
@@ -601,7 +584,7 @@ func pack() -> Dictionary:
 	for k: String in licences:
 		lic[k] = 1
 	return {
-		"v": 2, "era": 1, "q4": 1, "terr": 1, "k8": 1, "t": Time.get_unix_time_from_system() * 1000,
+		"v": 2, "era": 1, "q4": 1, "terr": 1, "t": Time.get_unix_time_from_system() * 1000,
 		"cr": credits, "run": tour_credits, "tot": total_credits, "fav": favor, "gl": glory, "cp": coupons,
 		"lic": lic, "ch": charted, "cur": planet_id, "tour": tour, "pl": pl, "up": upgrades, "pk": perks,
 		"codex": shapes_sold, "done": orders_done, "fees": council_fees,
@@ -640,6 +623,8 @@ func load_text(text: String) -> bool:
 	if json.parse(text) != OK or not json.data is Dictionary:
 		return false
 	var s: Dictionary = json.data
+	if s.get("k8"):  # From when this game had its own shapes, ore and stacker.
+		return false
 	# Saves from before the quarter shapes and big planets are too old to read.
 	if s.get("v") != 2.0 or not s.get("q4") or not s.get("terr") or not s.get("pl") is Dictionary:
 		return false
@@ -657,9 +642,6 @@ func load_text(text: String) -> bool:
 			licences[k] = true
 	if licences.has("paint"):
 		licences["r"] = true
-	# Before there were eight kinds, the X licence turned diamonds into four-pointed stars.
-	if licences.has("X") and not s.get("k8"):
-		licences["O"] = true
 	charted = s.get("ch", [0]).map(func(v: float) -> int: return int(v))
 	# One upgrade used to speed up every machine. Its level goes to each of them.
 	var shared: int = s.get("up", {}).get("proc", 0)
@@ -677,7 +659,7 @@ func load_text(text: String) -> bool:
 	ui_size = clampf(s.get("ui", 1), 0.7, 1.5)
 	planet_id = clampi(int(s.get("cur", 0)), 0, Data.PLANETS.size() - 1)
 	for id: String in s.pl:
-		colonies[int(id)] = Colony.unpack(s.pl[id], stack_limit())
+		colonies[int(id)] = Colony.unpack(s.pl[id])
 	_open_planet()
 	var gone: float = Time.get_unix_time_from_system() - s.get("t", 0) / 1000.0
 	if s.get("t") and gone > 30:

@@ -1,18 +1,14 @@
 extends Node2D
 ## Machines, their lamps and smoke, and the cables between lifts.
 
-const DOT := preload("res://art/ui/dot.png")
-const ITEM := 0.52
+const ITEM := 0.54
+const DARK := Color("121312")
 
-@onready var world: World = get_parent()
+@onready var world: World = World.current
 
 
 func _process(_delta: float) -> void:
 	queue_redraw()
-
-
-func _dot(x: float, y: float, r: float, color: Color) -> void:
-	draw_texture_rect(DOT, Rect2(x - r, y - r, r * 2, r * 2), false, color)
 
 
 func _draw() -> void:
@@ -33,34 +29,39 @@ func _draw() -> void:
 
 
 func _draw_machine(m: Machine) -> void:
-	var box := Rect2(Machine.bounds(m.type, m.x, m.y, m.dir))
-	var swell := 1 + m.pulse * (0.04 if m.covers_several() else 0.08)
-	draw_texture_rect(Art.machine(m.type, m.dir), Rect2(box.get_center() - box.size * swell / 2, box.size * swell), false)
+	Art.draw_machine(self, m.type, m.x, m.y, m.dir, 1 + m.pulse * (0.03 if m.covers_several() else 0.06))
 	if m.type == Data.EXTRACTOR:
-		draw_texture_rect(Art.shape(Game.map.deposits[PlanetMap.at(m.x, m.y)]), Rect2(m.x + 0.56, m.y + 0.54, 0.36, 0.36), false)
+		draw_texture_rect(Art.shape(Game.map.deposits[PlanetMap.at(m.x, m.y)]), Rect2(m.x + 0.55, m.y + 0.53, 0.38, 0.38), false)
 	if Data.MACHINES[m.type].time > 0:  # Green: working. Red: nowhere to put the result, or pieces that do not fit.
-		var stuck := (not m.ready.is_empty() and m.pulse <= 0) or (m.clash and not m.is_working)
+		var stuck := m.clash or (not m.ready.is_empty() and m.pulse <= 0)
 		var color := Color("ff3b22") if stuck else Color("8fdc6a") if m.is_working else Color("4b4b44")
+		var inset := 0.25 if Data.FACTIONS[Game.planet_id].style == "bloom" else 0.185  # Those are rounder.
+		var at := Vector2(m.x + inset, m.y + inset)
 		if stuck or m.is_working:
-			_dot(m.x + 0.19, m.y + 0.2, 0.17, Color(color, 0.27))
-		_dot(m.x + 0.19, m.y + 0.2, 0.1, Color("121312"))
-		_dot(m.x + 0.19, m.y + 0.2, 0.065, color)
+			Art.draw_dot(self, at.x, at.y, 0.19, Color(color, 0.16))
+			Art.draw_dot(self, at.x, at.y, 0.14, Color(color, 0.22))
+		Art.draw_dot(self, at.x, at.y, 0.095, DARK)
+		Art.draw_dot(self, at.x, at.y, 0.065, color)
+		if stuck or m.is_working:
+			Art.draw_dot(self, at.x - 0.018, at.y - 0.02, 0.022, Color(1, 1, 1, 0.75))
 
 
 func _draw_smoke(m: Machine) -> void:
-	for k in 2:
-		var a := fmod(Game.factory.time * 0.45 + (m.x * 7 + m.y * 13) % 10 / 10.0 + k / 2.0, 1)
-		_dot(m.x + 0.74 + a * 0.25, m.y + 0.1 - a * 0.75, 0.06 + a * 0.17, Color("1c1b19", 0.3 * (1 - a)))
+	var color := Color(Data.FACTIONS[Game.planet_id].smoke)
+	for k in 3:
+		var a := fmod(Game.factory.time * 0.45 + (m.x * 7 + m.y * 13) % 10 / 10.0 + k / 3.0, 1)
+		color.a = 0.3 * (1 - a) * minf(1, a * 6)
+		Art.draw_dot(self, m.x + 0.74 + a * 0.25, m.y + 0.1 - a * 0.8, 0.05 + a * 0.18, color)
 
 
 func _draw_cable(m: Machine) -> void:
 	var from := Vector2(m.x + 0.5, m.y + 0.29)
 	var to := Vector2(m.lift_to.x + 0.5, m.lift_to.y + 0.29)
-	draw_line(from + Vector2(0, 0.4), to + Vector2(0, 0.4), Color(0, 0, 0, 0.47), 0.1)
+	draw_line(from + Vector2(0, 0.4), to + Vector2(0, 0.4), Color(0, 0, 0, 0.35), 0.1, true)
 	for side: float in [-0.13, 0.13]:
 		var off := Vector2(Data.DY[m.dir], Data.DX[m.dir]) * side
-		draw_line(from + off, to + off, Color("121312"), 0.07)
-		draw_line(from + off, to + off, Color("b3ad9b"), 0.025)
+		draw_line(from + off, to + off, DARK, 0.07, true)
+		draw_line(from + off, to + off, Color("b3ad9b"), 0.025, true)
 	for item in m.cable:
 		draw_texture_rect(Art.shape(item.code), Rect2(
 			m.x + 0.5 + Data.DX[m.dir] * (item.progress + 0.5) - ITEM / 2,

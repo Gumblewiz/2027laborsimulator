@@ -1,7 +1,7 @@
 class_name World
 extends Node2D
 ## The camera, and everything you do to the floor with a mouse, finger or keyboard.
-## This node is moved and scaled so that one unit is one tile.
+## This script moves and scales the floor, where one unit is one tile.
 
 signal tool_changed
 signal selection_changed
@@ -19,7 +19,7 @@ enum Mode {IDLE, PAN, AIM, BUILD, PINCH}
 static var current: World            ## The one in the running scene, for the panels.
 
 var center := Vector2(58.5, 58.5)    ## The tile in the middle of the screen.
-var zoom := 32.0                     ## Pixels per tile.
+var zoom := 48.0                     ## Pixels per tile.
 var tool := NONE
 var hover := NO_TILE
 var selected: Machine = null
@@ -37,6 +37,7 @@ var _pinch_moved := 0.0
 var _pinch_since := 0
 var _pinch := {}
 
+@onready var floor_layer: Node2D = %Floor
 @onready var markers: Node2D = %Markers
 
 
@@ -79,9 +80,8 @@ func _held(a: Key, b: Key) -> float:
 func _place_camera() -> void:
 	center = center.clamp(Vector2.ZERO, Vector2.ONE * Data.SIZE)
 	var view := get_viewport_rect().size
-	scale = Vector2.ONE * zoom
-	position = view / 2 - center * zoom
-	markers.transform = transform
+	floor_layer.transform = Transform2D(0, Vector2.ONE * zoom, 0, view / 2 - center * zoom)
+	markers.transform = floor_layer.transform
 	var from := Vector2i(to_tiles(Vector2.ZERO).floor())
 	var to := Vector2i(to_tiles(view).floor()) + Vector2i.ONE
 	visible_tiles = Rect2i(from, to - from).intersection(Rect2i(0, 0, Data.SIZE, Data.SIZE))

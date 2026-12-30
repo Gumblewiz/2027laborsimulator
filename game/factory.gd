@@ -21,7 +21,6 @@ var belt_speed := 2.0
 var machine_speeds: Array[float] = []  ## One for each type in Data.MACHINES.
 var dig_speed := 1.0
 var dye_speed := 1.0
-var max_layers := 1                  ## How high the stacker may go.
 var licences := {}
 
 var _dirty := true
@@ -209,19 +208,6 @@ func _slot(m: Machine, x: int, y: int, code: String, dir: int) -> int:
 			var mixed: String = Data.MIXES.get(other[0][1] + code[1], "")
 			if mixed == "" or (mixed == "w" and not licences.has("w")):
 				return -1
-	if m.type == Data.FUSER:  # Refuse a piece that overlaps the one it would be joined to.
-		var partners: Array = m.slots[1 - i]
-		if partners.size() > slot.size():
-			var pair := [code, partners[slot.size()]]
-			if Shapes.fuse(pair[i], pair[1 - i]) == "":
-				m.clash = true
-				return -1
-	if m.type == Data.STACKER:  # Refuse what would make the stack too tall.
-		var others: Array = m.slots[1 - i]
-		var partner := Shapes.layers(others[slot.size()]).size() if others.size() > slot.size() else 1
-		if Shapes.layers(code).size() + partner > max_layers:
-			m.clash = true
-			return -1
 	return i
 
 
@@ -400,6 +386,7 @@ func _run_cable(m: Machine, distance: float) -> void:
 
 ## Take what a machine needs from its slots and return what it will make, or null if it must wait.
 func _start_work(m: Machine) -> Variant:
+	m.clash = false
 	var a: Array = m.slots[0]
 	var b: Array = m.slots[1]
 	if m.type == Data.EXTRACTOR:
@@ -410,8 +397,15 @@ func _start_work(m: Machine) -> Variant:
 		Data.EVOLVER: return [[Shapes.evolve(a.pop_front()), m.outputs[0]]]
 		Data.ROTATOR: return [[Shapes.turn(a.pop_front()), m.outputs[0]]]
 		Data.PAINTER: return [[Shapes.paint(a.pop_front(), b.pop_front()[1]), m.outputs[0]]]
-		Data.FUSER: return [[Shapes.fuse(a.pop_front(), b.pop_front()), m.outputs[0]]]
-		Data.STACKER: return [[Shapes.stack(a.pop_front(), b.pop_front()), m.outputs[0]]]
+		Data.LEFT_ROTATOR: return [[Shapes.turn_left(a.pop_front()), m.outputs[0]]]
+		Data.FUSER, Data.STACKER:
+			var made := Shapes.fuse(a[0], b[0]) if m.type == Data.FUSER else Shapes.stack(a[0], b[0])
+			if made == "":  # They do not go together, and nothing takes them out again.
+				m.clash = true
+				return null
+			a.pop_front()
+			b.pop_front()
+			return [[made, m.outputs[0]]]
 		Data.MIXER: return [["*" + Data.MIXES[a.pop_front()[1] + b.pop_front()[1]], m.outputs[0]]]
 		Data.CUTTER:
 			var halves := Shapes.cut(a.pop_front())
@@ -424,7 +418,6 @@ func _start_work(m: Machine) -> Variant:
 
 
 func _run_machine(m: Machine, dt: float) -> void:
-	m.clash = false
 	if m.ready.is_empty():
 		if not m.is_working:
 			var work: Variant = _start_work(m)

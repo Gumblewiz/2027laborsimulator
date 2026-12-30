@@ -1,4 +1,4 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://ui/hud.gd" id="1"]
 [ext_resource type="Theme" path="res://ui/theme.tres" id="2"]
@@ -6,11 +6,7 @@
 [ext_resource type="PackedScene" path="res://ui/drawer.tscn" id="4"]
 [ext_resource type="Script" path="res://ui/toolbar.gd" id="5"]
 [ext_resource type="PackedScene" path="res://ui/tool_button.tscn" id="6"]
-[ext_resource type="Texture2D" path="res://art/ui/hazard.png" id="7"]
-[ext_resource type="Texture2D" path="res://art/icons/move.png" id="i_move"]
-[ext_resource type="Texture2D" path="res://art/icons/remove.png" id="i_remove"]
-[ext_resource type="Texture2D" path="res://art/icons/turn.png" id="i_turn"]
-[ext_resource type="Texture2D" path="res://art/icons/undo.png" id="i_undo"]
+[ext_resource type="Script" path="res://ui/hazard.gd" id="7"]
 
 [node name="Hud" type="CanvasLayer"]
 layer = 2
@@ -115,28 +111,24 @@ unique_name_in_owner = true
 tooltip_text = "Move the view (Esc)"
 title = "Move"
 note = ""
-icon_texture = ExtResource("i_move")
 
 [node name="Remove" parent="Root/Dock/Toolbar/Box/Actions" instance=ExtResource("6")]
 unique_name_in_owner = true
 tooltip_text = "Remove (X)"
 title = "Remove"
 note = "refunds"
-icon_texture = ExtResource("i_remove")
 
 [node name="Turn" parent="Root/Dock/Toolbar/Box/Actions" instance=ExtResource("6")]
 unique_name_in_owner = true
 tooltip_text = "Turn (R)"
 title = "Turn"
 note = ""
-icon_texture = ExtResource("i_turn")
 
 [node name="Undo" parent="Root/Dock/Toolbar/Box/Actions" instance=ExtResource("6")]
 unique_name_in_owner = true
 tooltip_text = "Undo (Ctrl+Z)"
 title = "Undo"
 note = ""
-icon_texture = ExtResource("i_undo")
 
 [node name="Drawer" parent="Root" instance=ExtResource("4")]
 unique_name_in_owner = true
@@ -253,11 +245,10 @@ focus_mode = 3
 unique_name_in_owner = true
 visible = false
 
-[node name="Hazard" type="TextureRect" parent="Root/TopBar/Column"]
-custom_minimum_size = Vector2(0, 6)
-texture = ExtResource("7")
-expand_mode = 1
-stretch_mode = 1
+[node name="Hazard" type="Control" parent="Root/TopBar/Column"]
+custom_minimum_size = Vector2(0, 3)
+mouse_filter = 2
+script = ExtResource("7")
 
 [node name="Toast" type="PanelContainer" parent="Root" groups=["panels"]]
 unique_name_in_owner = true

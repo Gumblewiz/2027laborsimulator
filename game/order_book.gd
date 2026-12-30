@@ -9,9 +9,10 @@ class Order:
 	var overlord: int
 	var quip: String
 	var favor: float                 ## Before it shrinks for repeats.
+	var age := 0                     ## Orders filled while this one was untouched and out of reach.
 
 	func pack() -> Dictionary:
-		return {"c": code, "n": amount, "p": delivered, "w": overlord, "q": quip, "f": favor}
+		return {"c": code, "n": amount, "p": delivered, "w": overlord, "q": quip, "f": favor, "age": age}
 
 	static func unpack(d: Dictionary) -> Order:
 		var o := Order.new()
@@ -21,6 +22,7 @@ class Order:
 		o.overlord = int(d.get("w", 0))
 		o.quip = d.get("q", "")
 		o.favor = d.get("f", 0)
+		o.age = int(d.get("age", 0))
 		return o
 
 ## What can be made with a set of licences on some stretch of land.
@@ -28,7 +30,6 @@ class Ability:
 	var licences: Dictionary
 	var kinds: Array[String] = []    ## Raw and evolved kinds, simplest first.
 	var colors: Array[String] = []
-	var layers := 1
 
 static var _quip_patterns: Array[RegEx] = []
 
@@ -38,7 +39,6 @@ static var _quip_patterns: Array[RegEx] = []
 func ability(licences: Dictionary = Game.licences, land := "own") -> Ability:
 	var a := Ability.new()
 	a.licences = licences
-	a.layers = Game.stack_limit(licences)
 	var have := Game.map.reach(land, licences.has("pont"))
 	for k in Data.BASIC_KINDS:
 		if (k == "C" or licences.has(k)) and have.has(Shapes.whole(k + "u")):
@@ -63,7 +63,7 @@ func ability(licences: Dictionary = Game.licences, land := "own") -> Ability:
 
 func can_make(a: Ability, code: String) -> bool:
 	var layers := Shapes.layers(code)
-	if layers.size() > a.layers:
+	if layers.size() > 1 and not a.licences.has("stack"):
 		return false
 	for l in layers:
 		for k in Shapes.pattern_licences(l):
@@ -157,12 +157,6 @@ func is_full() -> bool:
 	return Game.colony.orders.size() >= Data.OPEN_ORDERS and Game.colony.orders.all(func(o: Order) -> bool: return pays(o) > 0)
 
 
-## Withdraw orders that nobody could make, such as stacked shapes from an older save.
-func drop_impossible() -> void:
-	var able := ability()
-	Game.colony.orders.assign(Game.colony.orders.filter(func(o: Order) -> bool: return needs(o, able) != "?"))
-
-
 ## Keep three orders open: two you can make now, and one or more that is a single licence away.
 func fill(last_code := "") -> void:
 	var c := Game.colony
@@ -173,52 +167,51 @@ func fill(last_code := "") -> void:
 		return pays(o) > 0 and needs(o, able) != "?"))
 	if c.orders.is_empty() and c.orders_filled == 0 and not _is_spent(raw):
 		c.orders.append(_write(raw))
-	# Now and then, one that needs a new shape or colour.
-	var waits := c.orders.map(func(o: Order) -> String: return needs(o, able))
-	if _makeable(able) > 0 and randf() < Data.NEW_LOOK_CHANCE and not waits.any(_is_new_look):
-		_add_locked(licences_within_reach().filter(_is_new_look), able, wide, 1)
 	# A second possible order, but only if it is a new shape.
 	while c.orders.size() < Data.OPEN_ORDERS and _makeable(able) < 2 and _add_easy(able, last_code, _makeable(able) > 0):
 		pass
-	if randf() < 0.5 and c.orders.size() < Data.OPEN_ORDERS - 1:
+	if c.skipped != "land" and randf() < 0.5 and c.orders.size() < Data.OPEN_ORDERS - 1:
 		_add_far(able, wide)
 	var used := c.orders.map(func(o: Order) -> String: return needs(o, able))
 	var next := licences_within_reach().filter(func(k: String) -> bool: return not used.has(k))
-	var others := next.filter(func(k: String) -> bool: return not _is_new_look(k))
-	_add_locked(next if _makeable(able) == 0 else others, able, wide)
+	var again := next.has(c.skipped)
+	next.erase(c.skipped)
+	_add_locked(next, able, wide)
 	_add_far(able, wide)
+	if again:  # Nothing newer to ask for.
+		_add_locked([c.skipped], able, wide)
 	while c.orders.size() < Data.OPEN_ORDERS and _add_easy(able, last_code, false):
 		pass
-	# Still short: a second order for the same licence, and only then a new shape or colour.
-	_add_locked(licences_within_reach().filter(func(k: String) -> bool: return not _is_new_look(k)), able, wide)
-	_add_locked(next, able, wide)
 	if c.orders.is_empty():
 		c.orders.append(_write(raw))
 
 
-func _is_new_look(key: String) -> bool:
-	return Data.LICENCES.has(key) and Data.LICENCES[key].group != "machine"
-
-
-## Sometimes withdraw an untouched order for a new shape or colour, so that it does not hold its place for ever.
-func rotate_new_looks() -> void:
+## Another order was filled. Untouched ones that are out of reach leave after a while.
+func age_orders() -> void:
+	var c := Game.colony
 	var able := ability()
-	Game.colony.orders.assign(Game.colony.orders.filter(func(o: Order) -> bool:
-		return o.delivered > 0 or not _is_new_look(needs(o, able)) or randf() >= Data.NEW_LOOK_LEAVES))
+	c.skipped = ""
+	c.orders.assign(c.orders.filter(func(o: Order) -> bool:
+		var need := "" if o.delivered > 0 else needs(o, able)
+		if need in ["", "?"]:
+			return true
+		o.age += 1
+		if o.age < Data.OUT_OF_REACH_FOR:
+			return true
+		c.skipped = need
+		return false))
 
 
-## Add orders that are one of these licences away, one for each,
-## until the list is full or there are enough.
-func _add_locked(keys: Array, able: Ability, wide: Ability, most := Data.OPEN_ORDERS) -> void:
+## Add orders that are one of these licences away, one for each, until the list is full.
+func _add_locked(keys: Array, able: Ability, wide: Ability) -> void:
 	var orders := Game.colony.orders
 	var left := keys.duplicate()
-	while most > 0 and orders.size() < Data.OPEN_ORDERS and not left.is_empty():
+	while orders.size() < Data.OPEN_ORDERS and not left.is_empty():
 		var k := _pick_cheap(left)
 		left.erase(k)
 		var o := _draft(ability(_with(k), "wide"), _codes(), func(x: String) -> bool: return not can_make(wide, x))
 		if o:
 			orders.append(o)
-			most -= 1
 			if orders.size() == Data.OPEN_ORDERS - 1:
 				_add_far(able, wide)
 
@@ -270,51 +263,43 @@ func _late(list: Array) -> String:
 	return list[list.size() - 1 - int(list.size() * pow(randf(), 1.4))]
 
 
-func _random_part(a: Ability, colors: Array[String]) -> String:
+func _random_part(a: Ability) -> String:
 	var kind := _late(a.kinds)
-	if colors.is_empty() or (Game.colony.clearance == 0 and randf() < 0.3):
+	if a.colors.is_empty() or (Game.colony.clearance == 0 and randf() < 0.3):
 		return kind + "u"
-	return kind + _late(colors)
+	return kind + _late(a.colors)
 
 
 func _random_layer(a: Ability) -> String:
-	var colors := a.colors
-	if randf() < Data.BASIC_COLORS_CHANCE:
-		colors = colors.filter(func(c: String) -> bool: return not Data.MIX_RECIPE.has(c))
-	var p := _random_part(a, colors)
+	var p := _random_part(a)
 	var q := p
 	var s := p
 	for i in 6:
 		if q == p:
-			q = _random_part(a, colors)
+			q = _random_part(a)
 	for i in 6:
 		if s == p or s == q:
-			s = _random_part(a, colors)
+			s = _random_part(a)
 	const N := "--"
-	var halves := []
-	var quarters := []
+	var options := [[p, p, p, p]]
 	if a.licences.has("cut"):
-		halves.append([p, p, N, N] if randf() < 0.5 else [N, N, p, p])
+		options.append([p, p, N, N] if randf() < 0.5 else [N, N, p, p])
 		if a.licences.has("rot"):
-			halves.append([N, p, p, N] if randf() < 0.5 else [p, N, N, p])
+			options.append([N, p, p, N] if randf() < 0.5 else [p, N, N, p])
 			var one := [N, N, N, N]
 			one[randi() % 4] = p
-			quarters.append(one)
+			options.append(one)
 		if a.licences.has("fuse"):
-			halves.append([p, p, q, q])
+			options.append([p, p, q, q])
 			if a.licences.has("rot"):
 				var z := randi() % 4
 				var odd := [p, p, p, p]
 				var gap := [p, p, p, p]
 				odd[z] = q
 				gap[z] = N
-				halves.append([p, q, q, p])
-				quarters.append_array([odd, gap, [p, q, p, q],
+				options.append_array([[p, q, q, p], odd, gap, [p, q, p, q],
 					[p, p, q, s] if z % 2 else [p, q, q, s], [p, q, s, p if z % 2 else q]])
-	if randi() % (1 + halves.size() + quarters.size()) == 0:
-		return Shapes.whole(p)
-	var use_halves := quarters.is_empty() or randf() < Data.HALVES_CHANCE
-	return "".join((halves if use_halves else quarters).pick_random())
+	return "".join(options.pick_random())
 
 
 ## Dream up an order this ability can make. test, if given, must accept it.
@@ -323,19 +308,16 @@ func _draft(a: Ability, skip: Array, test := Callable()) -> Order:
 		return null
 	var c := Game.colony
 	var best := ""
+	var most := 1
+	if a.licences.has("stack"):
+		most = 2 + int(c.orders_filled >= 8) + int(c.orders_filled >= 16)
 	var picky := test.is_valid()
 	for t in 90 if picky else 40:
-		var height := randi_range(2, a.layers) if a.layers > 1 and randf() < Data.STACKED_CHANCE else 1
-		var code := ""
-		var nests := true
-		for i in height:
-			var layer := _random_layer(a)
-			if code == "":
-				code = layer
-			else:
-				nests = nests and Shapes.fuse(code, layer) == ""  # Pieces that fit side by side need no stacker.
-				code = Shapes.stack(code, layer)
-		if not nests or skip.has(code) or _is_spent(code) or (picky and not test.call(code)):
+		var layers := PackedStringArray()
+		for i in most - int(most * pow(randf(), 1.3)):
+			layers.append(_random_layer(a))
+		var code := ":".join(layers)
+		if code == "" or skip.has(code) or _is_spent(code) or (picky and not test.call(code)):
 			continue
 		if Shapes.steps(code).size() > 5 + c.clearance * 4 + (4 if picky else 0):
 			continue

@@ -1,16 +1,15 @@
 extends Node2D
-## The mothership, its searchlight, and the darkness over land you do not own.
+## The tribute hub, its searchlight, and the darkness over land you do not own.
 
-const DOCK := preload("res://art/ship/dock.png")
-const HULL := preload("res://art/ship/hull.png")
-const DOT := preload("res://art/ui/dot.png")
+const CREAM := Color("e9e3d2")
+const DARK := Color("121312")
 const STENCIL := preload("res://fonts/SairaStencilOne-Regular.ttf")
 const TEXT := preload("res://fonts/saira_medium.tres")
-const LIME := Color("e3b02c")
-const CREAM := Color("e9e3d2")
 const MIDDLE := Vector2(58.5, 58.5)
+const FRAMES := 96                   ## In every ship sheet, 12 across, for a loop of LOOP seconds.
+const LOOP := 11.31
 
-@onready var world: World = get_parent()
+@onready var world: World = World.current
 
 
 func _process(_delta: float) -> void:
@@ -19,12 +18,12 @@ func _process(_delta: float) -> void:
 
 func _draw() -> void:
 	_draw_land()
-	_draw_ship()
+	# Each frame fades into the next, so the ship moves smoothly.
+	var now := fmod(Time.get_ticks_msec() / 1000.0 / LOOP * FRAMES, FRAMES)
+	var box := Rect2(MIDDLE - Vector2(2.25, 2.25), Vector2(4.5, 4.5))
+	Art.draw_ship(self, box, int(now))
+	Art.draw_ship(self, box, (int(now) + 1) % FRAMES, Color(1, 1, 1, fmod(now, 1)))
 	_draw_searchlight()
-
-
-func _oval(at: Vector2, w: float, h: float, color: Color) -> void:
-	draw_texture_rect(DOT, Rect2(at.x - w, at.y - h, w * 2, h * 2), false, color)
 
 
 # --- Land --------------------------------------------------------------------
@@ -48,10 +47,7 @@ func _draw_land() -> void:
 		var next := PlanetMap.neighbours(s)
 		for d in 4:
 			if next[d] < 0 or not map.owned.has(next[d]):
-				var from := at + Vector2(S if d == 0 else 0, S if d == 1 else 0)
-				var to := from + (Vector2(S, 0) if d % 2 else Vector2(0, S))
-				draw_line(from, to, Color("121312"), 0.22)
-				draw_dashed_line(from, to, LIME, 0.13, 0.5)
+				_draw_fence(at + Vector2(S if d == 0 else 0, S if d == 1 else 0), d % 2 == 1)
 	for s in signs:
 		_draw_sign(s)
 	if world.land >= 0:
@@ -60,53 +56,41 @@ func _draw_land() -> void:
 		draw_rect(Rect2(at + Vector2(0.2, 0.2), Vector2(S - 0.4, S - 0.4)), CREAM, false, 0.2)
 
 
+func _draw_fence(from: Vector2, flat: bool) -> void:
+	var to := from + (Vector2(Data.SECTOR, 0) if flat else Vector2(0, Data.SECTOR))
+	draw_line(from, to, Color(0, 0, 0, 0.3), 0.34, true)
+	draw_line(from, to, DARK, 0.2, true)
+	draw_dashed_line(from, to, Palette.accent, 0.09, 0.5, true, true)
+
+
 func _draw_sign(sector: int) -> void:
 	@warning_ignore("integer_division")
 	var at := Vector2(sector % Data.SECTORS + 0.5, sector / Data.SECTORS + 0.5) * Data.SECTOR
 	var price := Game.land_price()
 	var can := Game.credits >= price
-	var box := Rect2(at - Vector2(2.3, 1.15), Vector2(4.6, 2.3))
-	draw_rect(box, Color("121312", 0.82))
-	draw_rect(box, CREAM if sector == world.land else LIME if can else Color("77756a"), false, 0.16 if sector == world.land else 0.07)
-	write(self, STENCIL, Data.short_number(price), at + Vector2(0, 0.05), 1, LIME if can else Color("b3ad9b"), world.zoom)
-	write(self, TEXT, "Buy land", at + Vector2(0, 0.82), 0.62, CREAM, world.zoom)
+	var picked := sector == world.land
+	var plate := StyleBoxFlat.new()
+	plate.bg_color = Color(DARK, 0.88)
+	plate.border_color = CREAM if picked else Palette.accent if can else Color("77756a")
+	plate.set_border_width_all(4 if picked else 2)
+	plate.set_corner_radius_all(roundi(world.zoom * 0.22))
+	draw_set_transform(at, 0, Vector2.ONE / world.zoom)
+	draw_style_box(plate, Rect2(Vector2(-2.3, -1.15) * world.zoom, Vector2(4.6, 2.3) * world.zoom))
+	draw_set_transform(Vector2.ZERO)
+	Art.write(self, STENCIL, Data.short_number(price), at + Vector2(0, 0.05), 1, Palette.accent if can else Color("b3ad9b"), world.zoom)
+	Art.write(self, TEXT, "Buy land", at + Vector2(0, 0.82), 0.62, CREAM, world.zoom)
 
 
-## Centred text on the floor, sharp at any zoom. size is in tiles.
-static func write(on: Node2D, font: Font, text: String, at: Vector2, size: float, color: Color, zoom: float, outline := 0.0) -> void:
-	var px := maxi(1, roundi(size * zoom))
-	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-	on.draw_set_transform(at, 0, Vector2.ONE / zoom)
-	if outline:
-		on.draw_string_outline(font, Vector2(-width / 2, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, roundi(outline * zoom), Color(Color("121312"), color.a))
-	on.draw_string(font, Vector2(-width / 2, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, color)
-	on.draw_set_transform(Vector2.ZERO)
-
-
-# --- Ship --------------------------------------------------------------------
-
-func _draw_ship() -> void:
-	var now := Time.get_ticks_msec()
-	var box := Rect2(MIDDLE - Vector2(1.5, 1.5), Vector2(3, 3))
-	draw_texture_rect(DOCK, box, false)
-	_oval(MIDDLE + Vector2(0, 0.5), 0.95, 0.5, Color(0.784, 0.176, 0.078, 0.32 + 0.1 * sin(now / 600.0)))
-	var bob := Vector2(0, sin(now / 900.0) * 0.05 - 0.08)
-	draw_texture_rect(HULL, Rect2(box.position + bob, box.size), false)
-	@warning_ignore("integer_division")
-	var blink := now / 700
-	for i in 7:
-		if i != 3:
-			draw_rect(Rect2(MIDDLE + bob + Vector2((i - 3) * 0.29 - 0.05, 0.13 - absi(i - 3) * 0.035), Vector2(0.1, 0.05)), LIME if (i + blink) % 6 else Color("5b4a1c"))
-	_oval(MIDDLE + bob + Vector2(sin(now / 1300.0) * 0.13, -0.2), 0.05, 0.12, Color("ffb08a"))
-
-
+## Two beams, brightest along the middle, that fade out to the sides and with distance.
 func _draw_searchlight() -> void:
 	const REACH := 10.0
-	var warm := Color(1, 0.84, 0.59, 0.26)
+	const HALF := 0.2
+	var warm := Color(1, 0.86, 0.62, 0.34)
+	var none := Color(warm, 0)
 	for turn: float in [0.0, PI]:
 		var a := Game.factory.time * 0.35 + turn
-		var l := Vector2.from_angle(a - 0.17)
-		var r := Vector2.from_angle(a + 0.17)
-		var none := Color(warm, 0)
-		draw_polygon([MIDDLE, MIDDLE + l * 1.5, MIDDLE + r * 1.5], [warm, warm, warm])
-		draw_polygon([MIDDLE + l * 1.5, MIDDLE + l * REACH, MIDDLE + r * REACH, MIDDLE + r * 1.5], [warm, none, none, warm])
+		var middle := Vector2.from_angle(a)
+		for side: float in [-HALF, HALF]:
+			var edge := Vector2.from_angle(a + side)
+			draw_polygon([MIDDLE, MIDDLE + middle * 1.5, MIDDLE + edge * 1.5], [warm, warm, none])
+			draw_polygon([MIDDLE + middle * 1.5, MIDDLE + middle * REACH, MIDDLE + edge * REACH, MIDDLE + edge * 1.5], [warm, none, none, none])

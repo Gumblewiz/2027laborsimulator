@@ -83,9 +83,9 @@ static func fuse(left: String, right: String) -> String:
 	return ":".join(joined)
 
 
-## Puts one shape on top of another. Every layer is drawn smaller than the one below.
-static func stack(bottom: String, top: String) -> String:
-	return bottom + ":" + top
+## Puts one shape inside another. Returns "" if that would be too many layers.
+static func stack(outer: String, inner: String) -> String:
+	return "" if layers(outer).size() + layers(inner).size() > Data.MAX_LAYERS else outer + ":" + inner
 
 
 ## Returns [left half, right half]. Either can be "" if nothing was there.
@@ -104,6 +104,13 @@ static func turn(code: String) -> String:
 	var out := PackedStringArray()
 	for l in layers(code):
 		out.append(l.substr(6) + l.left(6))
+	return ":".join(out)
+
+
+static func turn_left(code: String) -> String:
+	var out := PackedStringArray()
+	for l in layers(code):
+		out.append(l.substr(2) + l.left(2))
 	return ":".join(out)
 
 
@@ -188,11 +195,10 @@ static func name_of(code: String) -> String:
 	var names := PackedStringArray()
 	for l in layers(code):
 		names.append(_layer_name(l))
-	var text := ", topped with a ".join(names)
-	text = text.replace("topped with a two", "topped with two")
-	for w in ["top", "bottom", "left", "right"]:
-		text = text.replace("topped with a " + w, "topped with the " + w)
-	return text.replace(" a o", " an o").replace(" a e", " an e")
+	var text := ", holding a ".join(names)
+	for w in ["two", "top", "bottom", "left", "right", "patch"]:
+		text = text.replace("holding a " + w, "holding " + w)
+	return text.replace(" a o", " an o")
 
 
 ## What a deposit holds, such as "circles" or "red dye".
@@ -246,8 +252,8 @@ class _Recipe:
 		made.reduce(nest)
 		return list
 
-	func nest(bottom: String, top: String) -> String:
-		return add(Data.STACKER, "Stack, with the smaller shape in the short arm", Shapes.stack(bottom, top))
+	func nest(outer: String, inner: String) -> String:
+		return add(Data.STACKER, "Stack, with the inner shape in the side arm", outer + ":" + inner)
 
 	func add(machine: int, text: String, out: String) -> String:
 		for s in list:

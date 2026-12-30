@@ -100,8 +100,11 @@ func _levels(list: Dictionary, keys: Array, levels: Dictionary, price: Callable,
 # --- Tabs --------------------------------------------------------------------
 
 func _upgrades() -> void:
-	_text("Bought with credits. They work on every planet and last until you start a new tour. New machines bring their own upgrades.")
-	_levels(Data.UPGRADES, Data.UPGRADES.keys().filter(Game.upgrade_shown), Game.upgrades, Game.upgrade_price, Game.can_buy_upgrade, Game.buy_upgrade)
+	_text("Bought with credits. They work on every planet and last until you start a new tour.")
+	var shown := Data.UPGRADES.keys().filter(Game.upgrade_shown)
+	_levels(Data.UPGRADES, shown, Game.upgrades, Game.upgrade_price, Game.can_buy_upgrade, Game.buy_upgrade)
+	if shown.size() < Data.UPGRADES.size():
+		_text("Each new machine you license adds its own upgrade here.")
 
 
 func _licence_picture(key: String) -> Texture2D:
@@ -110,10 +113,10 @@ func _licence_picture(key: String) -> Texture2D:
 	if key.length() == 1:
 		return Art.shape(Shapes.whole(key + "u"))
 	if key == "pont":
-		return Art.pontoon()
+		return Art.tool_icon("pontoon")
 	for type in Data.MACHINES.size():
 		if Data.MACHINES[type].id == key:
-			return Art.machine(type)
+			return Art.machine_icon(type)
 	return null
 
 
@@ -123,8 +126,8 @@ func _found_on(key: String) -> String:
 	for p: Dictionary in Data.PLANETS:
 		var here := false
 		match key:
-			"S", "T", "X": here = (p.shapes + p.more).contains(key)
-			"D", "O", "E": here = (p.shapes + p.more).contains(Data.EVOLVES_FROM[key])
+			"S", "T": here = p.shapes.contains(key)
+			"D", "X": here = p.shapes.contains(Data.EVOLVES_FROM[key])
 			"paint": here = p.dyes.contains("r")
 			"b", "y": here = p.dyes.contains(key)
 			"w": here = p.dyes.length() == 3
@@ -176,20 +179,20 @@ func _planets() -> void:
 		var p: Dictionary = Data.PLANETS[id]
 		var ores := HBoxContainer.new()
 		ores.add_theme_constant_override("separation", 3)
-		for k in p.shapes + p.more:
+		for k in p.shapes:
 			ores.add_child(Ui.picture(Art.shape(Shapes.whole(k + "u")), 22))
 		for k in p.dyes:
 			ores.add_child(Ui.picture(Art.shape("*" + k), 22))
 		var state := Ui.label("", "Soft")
 		var go := Ui.button("", "GoButton", Game.travel.bind(id))
-		_add(Ui.row([Ui.picture(Art.planet(id), 44),
-			Ui.column([Ui.label(p.name, "Bold"), Ui.label(p.about + " " + p.rule, "Soft"), ores, state], 2), go]))
+		_add(Ui.row([Ui.picture(Art.planet_icon(id), 44),
+			Ui.column([Ui.label(p.name, "Bold"), Ui.label("Held by %s. %s %s" % [Data.FACTIONS[id].name, p.about, p.rule], "Soft"), ores, state], 2), go]))
 		_live.append(func() -> void:
 			var here := id == Game.planet_id
 			var charted := Game.charted.has(id)
 			go.text = "Here" if here else "Travel" if charted else "%d favor" % p.cost
 			go.disabled = here or not (charted or Game.can_chart(id))
-			state.text = (Game.planet_unlocks(id) + " " + _planet_state(id)).strip_edges())
+			state.text = _planet_state(id))
 
 
 func _planet_state(id: int) -> String:
@@ -246,7 +249,7 @@ func _coupon() -> void:
 
 const HOW_TO := [
 	"Dig shapes, change them, and belt them into the ship. Anything pays; filling an order adds a bonus and favor. Three orders are open at once and a delivery counts toward any that match. Some ask for things that are one licence away. An overlord who gets a shape you have already delivered on order pays less favor each time, and stops asking once it would pay none, so new shapes are worth chasing. If you run out of shapes to make and cannot afford a licence, the council sells you the missing favor for credits, at four times the price each time. Spend favor on licences for new shapes, dyes and machines, and to chart new planets. Every 4 orders on a planet raise your clearance, which brings 3 favor and harder orders.",
-	"You start with one small square of land. Tap any neighbouring square to see what ore it holds and buy it with credits. Land is very expensive and each square costs far more than the last, so most of the game is fitting each order into the room you have. Removing machines refunds them in full, so tear lines down and rebuild freely. Overlords only ask for shapes that should fit your land. Shapes are made of four quarters. The cutter splits them into left and right, the rotator turns them clockwise, and the fuser joins pieces side by side, so with all three you can build any pattern. The painter licence goes on sale once you unlock a second planet. The third planet brings the stacker, which puts one shape on top of another, two layers high at first, then three on the fourth planet and four on the fifth. Machines cover several tiles, each with its own outline, and the pointer holds the tile where the first input goes. On machines, pale notches are inputs, teal notches take dye, yellow arrows are outputs. A green lamp means working, a red lamp means the output is blocked, or that the pieces at a fuser overlap, or that a stack would be too tall.",
+	"You start with one small square of land. Tap any neighbouring square to see what ore it holds and buy it with credits. Land is very expensive and each square costs far more than the last, so most of the game is fitting each order into the room you have. Removing machines refunds them in full, so tear lines down and rebuild freely. Overlords only ask for shapes that should fit your land. Shapes are made of four quarters. The cutter splits them into left and right, the rotator turns them clockwise (its left-handed twin turns them the other way), and the fuser joins pieces that fit together, so with all three you can build any pattern. Later, the stacker puts one shape inside another. Machines cover several tiles, each with its own outline, and the pointer holds the tile where the first input goes. On machines, pale notches are inputs, teal notches take dye, yellow arrows are outputs. A green lamp means working, a red lamp means the output is blocked, or the pieces inside do not go together.",
 	"Each belt tile holds two shapes and no more. When a belt is full it backs up and everything feeding it waits, so run several lines into the ship, use all four of its sides, remember that a crossing passes only one shape at a time, and send finished shapes instead of raw ones.",
 	"Rivers take belts on pontoons, ice takes belts but not machines, and loose rock can be cleared with Remove. Lava, chasms and tall rock need a way round, or a pair of cable lifts.",
 ]
@@ -259,7 +262,7 @@ const TOUCH_KEYS := [
 	["Move", "Put the tool away: drag to look around, tap a machine to turn, copy or remove it"],
 ]
 const MOUSE_KEYS := [
-	["1 to 0", "Pick a machine"], ["E, L, K", "Evolver, cable lift, stacker"], ["Drag", "Lay belts, or move the view when no tool is held"], ["R", "Turn"],
+	["1 to 0", "Pick a machine"], ["K, M, E, L", "Stacker, mixer, evolver, cable lift"], ["Drag", "Lay belts, or move the view when no tool is held"], ["R", "Turn"],
 	["Q", "Copy the machine under the pointer"], ["X, right-drag", "Remove, with a full refund"], ["Ctrl+Z", "Undo"],
 	["Wheel, pinch", "Zoom"], ["WASD", "Move the view"], ["H", "Hide or show everything"],
 ]

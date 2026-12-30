@@ -8,7 +8,7 @@ var orders_filled := 0
 var clearance := 0                   ## 0 to 4, up one for every four orders.
 var owned: Array = [Data.HOME_SECTOR]
 var cleared: Array = []              ## Tiles where loose rock was removed.
-var old_land: Array = []             ## Squares that keep the ore they had before nodes became small.
+var skipped := ""                    ## What the last order that left was waiting for.
 var rates := {}                      ## Shapes a second reaching the ship, by code.
 ## Every machine as [type, x, y, dir]. A new colony gets one working line.
 var machines: Array = [
@@ -20,23 +20,20 @@ var machines: Array = [
 func pack() -> Dictionary:
 	return {
 		"ord": orders_filled, "st": clearance, "orders": orders.map(func(o: OrderBook.Order) -> Dictionary: return o.pack()),
-		"rate": rates, "ents": machines, "clr": cleared, "own": owned, "keep": old_land, "base": base,
+		"rate": rates, "ents": machines, "clr": cleared, "own": owned, "base": base, "skip": skipped if skipped else null,
 	}
 
 
-## most_layers is how high you can stack.
-static func unpack(d: Dictionary, most_layers: int) -> Colony:
+static func unpack(d: Dictionary) -> Colony:
 	var c := Colony.new()
 	c.base = d.get("base", "C")
 	c.orders_filled = int(d.get("ord", 0))
 	c.clearance = int(d.get("st", 0))
 	c.owned = _ints(d.get("own"), c.owned)
 	c.cleared = _ints(d.get("clr"), [])
-	c.old_land = _ints(d.get("keep"), c.owned.duplicate())
+	c.skipped = d.skip if d.get("skip") is String else ""
 	if d.get("rate") is Dictionary:
-		for code: String in d.rate:  # Older saves may hold stacks from before the stacker.
-			if Shapes.layers(code).size() <= most_layers:
-				c.rates[code] = d.rate[code]
+		c.rates = d.rate
 	if d.get("orders") is Array:
 		for o: Dictionary in d.orders:
 			c.orders.append(OrderBook.Order.unpack(o))

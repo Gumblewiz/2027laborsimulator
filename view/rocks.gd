@@ -14,4 +14,4 @@ func _draw() -> void:
 			var x := i % Data.SIZE
 			@warning_ignore("integer_division")
 			var y := i / Data.SIZE
-			draw_texture_rect(Art.rock(t, map.planet, x, y), Rect2(x - 0.2, y - 0.45, 1.4, 1.4), false)
+			Art.draw_rock(self, t, x, y)

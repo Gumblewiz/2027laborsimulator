@@ -44,8 +44,8 @@ static func neighbours(sector: int) -> Array[int]:
 	]
 
 
-## Lay out the planet. keep lists squares that hold on to their old, larger ore fields. Tries again until every ore it promises can be reached.
-func generate(id: int, tour: int, base: String, own: Array, cleared: Array, keep := []) -> void:
+## Lay out the planet. Tries again until every ore it promises can be reached.
+func generate(id: int, tour: int, base: String, own: Array, cleared: Array) -> void:
 	planet = id
 	var info: Dictionary = Data.PLANETS[id]
 	owned = {Data.HOME_SECTOR: true}
@@ -54,7 +54,9 @@ func generate(id: int, tour: int, base: String, own: Array, cleared: Array, keep
 		_reach_cache.clear()
 		if _is_fair(info):
 			break
-	_scatter(base, keep)
+	for i in deposits.size():  # The land is laid out for more dyes than some planets have.
+		if deposits[i].begins_with("*") and not info.dyes.contains(deposits[i][1]):
+			deposits[i] = ""
 	owned = {}
 	for s in own:
 		owned[int(s)] = true
@@ -79,7 +81,7 @@ func _is_fair(info: Dictionary) -> bool:
 			close += 1
 		if not far.has(raw):
 			return false
-	for k in info.dyes:
+	for k in info.get("land_dyes", info.dyes):
 		if not far.has("*" + k):
 			return false
 	return close > 1
@@ -331,7 +333,7 @@ func _place_ores(base: String) -> void:
 	for k in info.shapes:
 		if k != base:
 			rest.append(Shapes.whole(k + "u"))
-	for k in info.dyes:
+	for k in info.get("land_dyes", info.dyes):
 		dyes.append("*" + k)
 	for i in rest.size():
 		var angle := _r.below(4) * PI / 2 + (_r.next() - 0.5) * 0.6
@@ -344,82 +346,6 @@ func _place_ores(base: String) -> void:
 			var angle := _angle()
 			var dist := 29 + j * 15 + _r.next() * 7
 			_field(code, angle, dist, 3 + _r.next() * 0.8)
-
-
-## Swap the big fields for small nodes, spread over every square of the planet.
-## The first layout still decides the terrain, and squares in keep hold on to its ore,
-## so factories in older saves stay on their deposits.
-func _scatter(base: String, keep: Array) -> void:
-	var info: Dictionary = Data.PLANETS[planet]
-	var home := keep if not keep.is_empty() else [Data.HOME_SECTOR]
-	for i in deposits.size():
-		@warning_ignore("integer_division")
-		if deposits[i] and not keep.has(sector_of(i % N, i / N)):
-			deposits[i] = ""
-	var raw := Shapes.whole(base + "u")
-	if keep.is_empty():
-		# Two nodes of the base shape in the first square.
-		for c: Array in [[-4, -1], [-4, 0], [-4, 1], [-5, -1], [-5, 0], [-5, 1], [-6, 0]]:
-			deposits[at(MID + c[0], MID + c[1])] = raw
-		var side := 4 if _r.next() < 0.5 else -4
-		for c: Array in [[4, 0], [3, 0], [5, 0], [4, -1], [4, 1], [5, 1]]:
-			deposits[at(MID + c[0], MID + side + c[1])] = raw
-	var ores: Array[String] = [raw]
-	var others: Array[String] = []
-	for k in info.shapes + info.more:
-		if k != base:
-			others.append(Shapes.whole(k + "u"))
-	ores.append_array(others)
-	for k in info.dyes:
-		ores.append("*" + k)
-	# One node of every other shape in the squares you can buy first.
-	owned = {}
-	for s: int in home:
-		owned[s] = true
-	var rest := _shuffled(range(SN * SN).filter(func(s: int) -> bool: return not owned.has(s)))
-	var near := rest.filter(for_sale)
-	var used := {}
-	for i in others.size():
-		for attempt in near.size() * 8:
-			var s: int = near[(i + attempt) % near.size()]
-			if used.get(s, 0) >= (1 if attempt < near.size() * 4 else 2) or not _node(s, others[i]):
-				continue
-			used[s] = used.get(s, 0) + 1
-			_reach_cache.clear()
-			if reach("wide", false).has(others[i]):
-				break
-	# Then deal the ores out evenly over the whole planet.
-	var bag := []
-	for s: int in rest:
-		var count := 2 if _r.next() < Data.SECOND_NODE_CHANCE else 1
-		for i in count - used.get(s, 0):
-			if bag.is_empty():
-				bag = _shuffled(ores)
-			if _node(s, bag[-1]):
-				bag.pop_back()
-
-
-func _shuffled(list: Array) -> Array:
-	var out := list.duplicate()
-	for i in range(out.size() - 1, 0, -1):
-		var j := _r.below(i + 1)
-		var x: Variant = out[i]
-		out[i] = out[j]
-		out[j] = x
-	return out
-
-
-## Put a small node somewhere in this square. False if there is no room.
-func _node(sector: int, code: String) -> bool:
-	for t in 40:
-		@warning_ignore("integer_division")
-		var x := sector % SN * S + 2 + _r.below(S - 4)
-		@warning_ignore("integer_division")
-		var y := sector / SN * S + 2 + _r.below(S - 4)
-		if x > 3 and y > 3 and x < N - 4 and y < N - 4 and _good_spot(x, y):
-			_blob(x, y, code, lerpf(Data.NODE_SIZE[0], Data.NODE_SIZE[1], _r.next()))
-			return true
-	return false
 
 
 ## Look for a good spot near this angle and distance, and put a deposit there.

@@ -20,4 +20,4 @@ func _draw() -> void:
 			fposmod(x * size.x + time * look.air[1] * k, size.x),
 			fposmod(fmod(i * 0.377, 1) * size.y + time * look.air[2] * k + sin(time * k + x * 9) * 8, size.y))
 		color.a = 0.16 + 0.3 * (k - 0.4)
-		draw_rect(Rect2(at, Vector2.ONE * (look.air[3] + k * 1.6)), color)
+		Art.draw_dot(self, at.x, at.y, 1.2 + k * 1.3, color)

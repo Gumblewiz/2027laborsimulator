@@ -19,6 +19,12 @@ var _tabs: Array[Button] = []        ## They move to their own row on narrow win
 @onready var orders: PanelContainer = %OrderPanel
 
 
+func _enter_tree() -> void:
+	# Before the panels, which take these colours when they fill themselves.
+	Game.colony_loaded.connect(_pick_colours)
+	_pick_colours()
+
+
 func _ready() -> void:
 	Game.said.connect(func(m: String) -> void:
 		_hint = m
@@ -26,20 +32,14 @@ func _ready() -> void:
 		_show_tip())
 	Game.announced.connect(notice)
 	Game.colony_loaded.connect(apply_switches)
+	Game.colony_loaded.connect(dress)
+	dress()
 	world.tool_changed.connect(_show_tip)
 	world.selection_changed.connect(_show_selection)
 	_tabs.assign(%Tabs.get_children())
+	_add_badge(%MenuSwitch)
 	for tab in _tabs:
-		var badge := Ui.picture(preload("res://art/ui/dot.png"), 13)
-		badge.name = "Badge"
-		badge.modulate = Color("e3b02c")
-		tab.add_child(badge)
-		badge.anchor_left = 1
-		badge.anchor_right = 1
-		badge.offset_left = -10
-		badge.offset_right = 3
-		badge.offset_top = -3
-		badge.offset_bottom = 10
+		_add_badge(tab)
 		tab.pressed.connect(func() -> void: open_tab("" if drawer.tab == tab.name else String(tab.name)))
 	drawer.closed.connect(func() -> void: open_tab(""))
 	drawer.ui_size_changed.connect(fit)
@@ -64,10 +64,25 @@ func _ready() -> void:
 			%Toast.hide())
 	get_viewport().size_changed.connect(fit)
 	fit()
-	world.zoom = 25.0 if _width() < 620 else 27.0 if _width() < 900 else 32.0
-	world.center.x -= 1.0 if _width() < 620 else 2.0 if _width() < 900 else 3.0
+	var tall := get_viewport().get_visible_rect().size.y
+	world.zoom = 24.0 if _width() < 620 or tall < 500 else 36.0 if _width() < 900 or tall < 760 else 48.0
+	world.center.x -= 1.0 if _width() < 620 else 1.5 if _width() < 900 else 2.5
 	_show_selection()
 	refresh()
+
+
+## Put on the colours of whoever holds this planet.
+func dress() -> void:
+	for tab: Button in find_children("*", "Button", true, false):
+		if tab.has_node("Badge"):
+			tab.get_node("Badge").modulate = Palette.accent
+	%Divider.color = Palette.button
+	for c: CanvasItem in root.find_children("*", "Control", true, false):
+		c.queue_redraw()
+
+
+func _pick_colours() -> void:
+	Palette.dress(preload("res://ui/theme.tres"), Game.planet_id)
 
 
 func _width() -> float:
@@ -95,6 +110,7 @@ func fit() -> void:
 		if t.get_parent() != home:
 			t.reparent(home, false)
 	%NarrowTabs.visible = narrow and _menu_open
+	%Tip.get_node("Text").text = ""  # Fit the tip to the new width too.
 	apply_switches()
 
 
@@ -155,6 +171,7 @@ func refresh() -> void:
 	}
 	for tab in _tabs:
 		tab.get_node("Badge").visible = badges.get(String(tab.name), false)
+	%MenuSwitch.get_node("Badge").visible = badges.values().has(true) and not _menu_open
 	%Toolbar.refresh()
 	orders.refresh()
 	drawer.refresh()
@@ -175,6 +192,20 @@ func open_tab(tab: String) -> void:
 	drawer.open(tab)
 	for b in _tabs:
 		b.set_pressed_no_signal(b.name == tab)
+
+
+## A small dot on a tab that has something you can buy.
+func _add_badge(tab: Button) -> void:
+	var badge := Ui.picture(Art.DOT, 12)
+	badge.name = "Badge"
+	badge.modulate = Palette.accent
+	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tab.add_child(badge)
+	badge.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	badge.offset_left = -10
+	badge.offset_right = 3
+	badge.offset_top = -3
+	badge.offset_bottom = 10
 
 
 ## Put text in a label that is as wide as the text, but no wider than the limit.
@@ -210,8 +241,7 @@ func _speed_text(type: int) -> String:
 			return " Digs %s a second, so %d fill a belt." % [_rate(dig), ceili(belt / dig - 0.01)]
 	if Data.MACHINES[type].time == 0.0:
 		return ""
-	var text := " Up to %d layers for now." % f.max_layers if type == Data.STACKER else ""
-	return text + " Makes %s a second." % _rate(f.machine_speeds[type] / Data.MACHINES[type].time)
+	return " Makes %s a second." % _rate(f.machine_speeds[type] / Data.MACHINES[type].time)
 
 
 ## What to do next, in one line.
@@ -258,7 +288,10 @@ func _show_selection() -> void:
 	text.add_theme_color_override("font_color", Color("e9e3d2"))
 	row.add_child(text)
 	if m:
-		_fit_text(text, "%s. %s%s" % [Data.MACHINES[m.type].name, Data.MACHINES[m.type].about, _speed_text(m.type)], 420)
+		var about: String = Data.MACHINES[m.type].about + _speed_text(m.type)
+		if m.clash:
+			about = "Jammed: %s. Remove it and place it again to clear it." % ("these two pieces overlap" if m.type == Data.FUSER else "that would make more than four layers")
+		_fit_text(text, "%s. %s" % [Data.MACHINES[m.type].name, about], 420)
 		row.add_child(Ui.button("Turn", "", world.turn))
 		row.add_child(Ui.button("Copy", "", world.copy.bind(m)))
 		row.add_child(Ui.button("Remove", "", func() -> void:
