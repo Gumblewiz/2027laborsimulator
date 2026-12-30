@@ -1,6 +1,9 @@
 extends Node2D
 ## Belts, crossings and the shapes riding on them, plus the glint on liquids.
 
+const ITEM := 0.54                   ## How wide a shape is, in tiles.
+const FRAMES := 16
+
 var _glints: Array[Vector3] = []     ## x, y and a phase for each tile that glitters.
 
 @onready var world: World = World.current
@@ -30,35 +33,38 @@ func _find_glints() -> void:
 func _draw() -> void:
 	var view := world.visible_tiles
 	var time := Game.factory.time
-	var color := Color(Data.LOOKS[Game.planet_id].liquid[2])
-	for g in _glints:
-		if view.has_point(Vector2i(int(g.x), int(g.y))):
-			color.a = 0.16 + 0.3 * maxf(0, sin(time * 1.1 + g.z * 40))
-			var x := g.x + 0.2 + sin(time * 0.5 + g.z * 20) * 0.18
-			Pixels.dab(self, x, g.y + g.z, 12, 1, color)
-			Pixels.dab(self, x + 0.15, g.y + g.z + 0.08, 6, 1, color)
-	var belts := Art.belts(Game.planet_id)
-	var machines := Art.machines(Game.planet_id)
-	var frame := int(time * Game.factory.belt_speed * 16) % 8
+	if world.zoom > 14:
+		var color := Color(Data.LOOKS[Game.planet_id].liquid[2])
+		for g in _glints:
+			if view.has_point(Vector2i(int(g.x), int(g.y))):
+				color.a = 0.12 + 0.3 * maxf(0, sin(time * 1.1 + g.z * 40))
+				draw_texture_rect(Art.DOT, Rect2(g.x + 0.2 + sin(time * 0.5 + g.z * 20) * 0.18, g.y + g.z - 0.04, 0.6, 0.08), false, color)
+	var frame := int(time * Game.factory.belt_speed * 2 * FRAMES) % FRAMES
 	var shown: Array[Machine] = []
 	for m in Game.factory.machines:
 		if not Data.is_belt(m.type) or not view.has_point(Vector2i(m.x, m.y)):
 			continue
 		shown.append(m)
 		if m.type == Data.CROSSING:
-			Pixels.put(self, machines, m.x, m.y, Art.machine_part(Data.CROSSING, 0))
+			Art.draw_machine(self, Data.CROSSING, m.x, m.y, 0)
 		else:
-			Pixels.put(self, belts, m.x, m.y, Art.belt_part(m.dir, m.bend, 0 if m.jammed else frame))
-	for m in shown:
-		for item in m.queue:
-			_draw_item(m, item, m.dir if m.type == Data.BELT else item.dir)
-		for item in m.queue2:
-			_draw_item(m, item, item.dir)
+			Art.draw_belt(self, m.x, m.y, m.dir, m.bend, 0 if m.jammed else frame)
+	for soft: bool in [true, false]:  # Every shadow lies under every shape.
+		if soft and world.zoom < 20:
+			continue
+		for m in shown:
+			for item in m.queue:
+				_draw_item(m, item, m.dir if m.type == Data.BELT else item.dir, soft)
+			for item in m.queue2:
+				_draw_item(m, item, item.dir, soft)
 
 
 ## A shape comes in from the way it was going, and leaves the way the belt goes.
-func _draw_item(m: Machine, item: Machine.Item, out_dir: int) -> void:
-	const HALF := Art.ON_BELT / 2.0 / Pixels.TILE
+func _draw_item(m: Machine, item: Machine.Item, out_dir: int, shadow: bool) -> void:
 	var d := item.dir if item.progress < 0.5 else out_dir
 	var k := item.progress - 0.5
-	Pixels.put(self, Art.shape(item.code, Art.ON_BELT), m.x + 0.5 + Data.DX[d] * k - HALF, m.y + 0.5 + Data.DY[d] * k - HALF)
+	var at := Vector2(m.x + 0.5 + Data.DX[d] * k, m.y + 0.5 + Data.DY[d] * k)
+	if shadow:
+		Art.draw_dot(self, at.x + 0.02, at.y + 0.06, ITEM * 0.47, Color(0, 0, 0, 0.35))
+	else:
+		draw_texture_rect(Art.shape(item.code), Rect2(at - Vector2(ITEM, ITEM) / 2, Vector2(ITEM, ITEM)), false)

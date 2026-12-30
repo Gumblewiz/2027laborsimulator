@@ -2,11 +2,13 @@ extends Node2D
 ## Paints the bare ground of the planet once, into the SubViewport above this node.
 ## The floor then shows that picture instead of drawing thousands of things each frame.
 
-const P := 20.0                      ## Units per tile in this script. The picture has 24 pixels per tile.
+const P := 20.0                      ## Units per tile in this script. The picture has TILE pixels per tile.
+const TILE := 32.0
 const EDGE := 3                      ## Tiles of wall around the planet.
 const N := Data.SIZE
 const Y := N * P
-const FONT := preload("res://fonts/Jersey15.ttf")
+const STENCIL := preload("res://fonts/SairaStencilOne-Regular.ttf")
+const SOFT := preload("res://view/soft_dot.tres")
 const SIGNS := ["SECTOR 7", "OBEY", "NO REST", "QUOTA", "KEEP OUT", "PRODUCE"]
 
 var _r: SeededRandom
@@ -16,9 +18,9 @@ var _faction: Dictionary
 
 
 func _ready() -> void:
-	get_parent().size = Vector2i.ONE * int((N + EDGE * 2) * Pixels.TILE)
-	position = Vector2.ONE * EDGE * Pixels.TILE
-	scale = Vector2.ONE * Pixels.TILE / P
+	get_parent().size = Vector2i.ONE * int((N + EDGE * 2) * TILE)
+	position = Vector2.ONE * EDGE * TILE
+	scale = Vector2.ONE * TILE / P
 	Game.colony_loaded.connect(repaint)
 	Game.licences_changed.connect(repaint)
 	repaint()
@@ -66,7 +68,9 @@ func _draw_blotches() -> void:
 	for i in 240:
 		var w := 30 + _r.next() * 170
 		var at := _spot()
-		_ellipse(at.x, at.y, w, w * 0.4, Color(Color(_look.blotches[i % 4]), 0.55), -0.3)
+		draw_set_transform(at, -0.3)
+		draw_texture_rect(SOFT, Rect2(-w * 1.25, -w * 0.5, w * 2.5, w), false, Color(Color(_look.blotches[i % 4]), 0.7))
+	draw_set_transform(Vector2.ZERO)
 
 
 ## Old tracks leading to the ship.
@@ -137,9 +141,9 @@ func _draw_slab(at: Vector2, k: int) -> void:
 		var a := corner + Vector2(side * (_r.next() * 30 + 8), 0)
 		draw_colored_polygon([corner, a, corner + Vector2(0, side * (_r.next() * 26 + 8))], base)
 	var text: String = SIGNS[k % 6]
-	var width := FONT.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 30).x
+	var width := STENCIL.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
 	draw_set_transform(at, 0, Vector2(minf(1, w * 0.85 / width), 1))
-	draw_string(FONT, Vector2(-width / 2, 8), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color(Color("e9e3d2") if k % 3 else Color("a5301d"), 0.42))
+	draw_string(STENCIL, Vector2(-width / 2, 8), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color(Color("e9e3d2") if k % 3 else Color("a5301d"), 0.42))
 
 
 ## Dead machinery half sunk in the ground.
@@ -359,7 +363,7 @@ func _draw_craters() -> void:
 
 func _draw_grit() -> void:
 	for i in 16000:
-		draw_rect(Rect2((_spot() * 1.2).round() / 1.2, Vector2.ONE / 1.2), Color(0, 0, 0, 0.13) if i % 3 else Color(1, 1, 1, 0.12))
+		draw_rect(Rect2(_spot(), Vector2(1.3, 1.3)), Color(0, 0, 0, 0.13) if i % 3 else Color(1, 1, 1, 0.12))
 
 
 ## A soft-edged area made of one dot per tile. Foundry Moon is all right angles.

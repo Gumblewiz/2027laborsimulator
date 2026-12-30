@@ -19,7 +19,7 @@ func _draw() -> void:
 		if ore and not Game.factory.grid[i]:
 			var usable := Game.has_ore_licence(ore[1] if Shapes.is_dye(ore) else ore[0])
 			@warning_ignore("integer_division")
-			Pixels.put(self, Art.shape(ore, Art.ON_GROUND), i % Data.SIZE + 1 / 6.0, i / Data.SIZE + 1 / 6.0, Rect2(), Color(1, 1, 1, 1.0 if usable else 0.3))
+			draw_texture_rect(Art.shape(ore), Rect2(i % Data.SIZE + 0.14, i / Data.SIZE + 0.14, 0.72, 0.72), false, Color(1, 1, 1, 1.0 if usable else 0.3))
 	for m in Game.factory.machines:
 		if Data.is_belt(m.type) and map.terrain[PlanetMap.at(m.x, m.y)] == "w":
-			Pixels.put(self, Art.pontoon(), m.x - 0.08, m.y - 0.08)
+			draw_texture_rect(Art.pontoon(), Rect2(m.x - 0.08, m.y - 0.08, 1.16, 1.16), false)

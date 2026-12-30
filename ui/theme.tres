@@ -1,88 +1,95 @@
-[gd_resource type="Theme" load_steps=36 format=3]
+[gd_resource type="Theme" load_steps=38 format=3]
 
-[ext_resource type="FontFile" path="res://fonts/Jersey15.ttf" id="1"]
-[ext_resource type="Script" path="res://ui/pixel_box.gd" id="2"]
+[ext_resource type="FontVariation" path="res://fonts/saira_medium.tres" id="1"]
+[ext_resource type="FontVariation" path="res://fonts/saira_bold.tres" id="2"]
+[ext_resource type="FontFile" path="res://fonts/SairaStencilOne-Regular.ttf" id="3"]
+[ext_resource type="Script" path="res://ui/panel_box.gd" id="4"]
 
 [sub_resource type="StyleBox" id="panel"]
-script = ExtResource("2")
+script = ExtResource("4")
 fill = "panel"
 frame = "frame"
-notched = true
-drop = "dark"
-content_margin_left = 15.0
-content_margin_top = 15.0
-content_margin_right = 15.0
-content_margin_bottom = 15.0
+shadow = 14
+radius = 10
+content_margin_left = 14.0
+content_margin_top = 14.0
+content_margin_right = 14.0
+content_margin_bottom = 14.0
 
 [sub_resource type="StyleBox" id="snug"]
-script = ExtResource("2")
+script = ExtResource("4")
 fill = "panel"
 frame = "frame"
-notched = true
-drop = "dark"
+shadow = 14
+radius = 10
 content_margin_left = 16.0
-content_margin_top = 11.0
+content_margin_top = 9.0
 content_margin_right = 16.0
-content_margin_bottom = 11.0
+content_margin_bottom = 9.0
 
 [sub_resource type="StyleBox" id="tray"]
-script = ExtResource("2")
+script = ExtResource("4")
 fill = "panel"
 frame = "frame"
-notched = true
-drop = "dark"
-content_margin_left = 10.0
-content_margin_top = 10.0
-content_margin_right = 10.0
-content_margin_bottom = 10.0
+shadow = 14
+radius = 10
+content_margin_left = 9.0
+content_margin_top = 9.0
+content_margin_right = 9.0
+content_margin_bottom = 9.0
 
 [sub_resource type="StyleBox" id="topbar"]
-script = ExtResource("2")
+script = ExtResource("4")
 fill = "panel"
+radius = 0
+shadow = 10
 content_margin_left = 0.0
 content_margin_top = 0.0
 content_margin_right = 0.0
 content_margin_bottom = 0.0
 
 [sub_resource type="StyleBox" id="notice"]
-script = ExtResource("2")
+script = ExtResource("4")
 fill = "accent"
-frame = "dark"
-notched = true
+radius = 10
+shadow = 14
 content_margin_left = 18.0
 content_margin_top = 14.0
 content_margin_right = 18.0
 content_margin_bottom = 14.0
 
 [sub_resource type="StyleBox" id="screen"]
-script = ExtResource("2")
+script = ExtResource("4")
 fill = "screen"
 frame = "black"
-frame_width = 2.0
-content_margin_left = 2.0
-content_margin_top = 2.0
-content_margin_right = 2.0
-content_margin_bottom = 2.0
+frame_width = 2
+radius = 8
+content_margin_left = 3.0
+content_margin_top = 3.0
+content_margin_right = 3.0
+content_margin_bottom = 3.0
 
 [sub_resource type="StyleBox" id="coupon"]
-script = ExtResource("2")
+script = ExtResource("4")
 fill = "cream"
 frame = "tan"
+frame_width = 2
 content_margin_left = 14.0
 content_margin_top = 14.0
 content_margin_right = 14.0
 content_margin_bottom = 14.0
 
 [sub_resource type="StyleBox" id="rule"]
-script = ExtResource("2")
+script = ExtResource("4")
 top_line = "button"
+radius = 0
 content_margin_left = 0.0
 content_margin_top = 8.0
 content_margin_right = 0.0
 content_margin_bottom = 8.0
 
 [sub_resource type="StyleBox" id="b"]
-script = ExtResource("2")
+script = ExtResource("4")
 fill = "button"
 raised = true
 content_margin_left = 14.0
@@ -91,7 +98,7 @@ content_margin_right = 14.0
 content_margin_bottom = 8.0
 
 [sub_resource type="StyleBox" id="b_hover"]
-script = ExtResource("2")
+script = ExtResource("4")
 fill = "hover"
 raised = true
 content_margin_left = 14.0
@@ -100,18 +107,16 @@ content_margin_right = 14.0
 content_margin_bottom = 8.0
 
 [sub_resource type="StyleBox" id="b_down"]
-script = ExtResource("2")
-fill = "hover"
-pressed = true
+script = ExtResource("4")
+fill = "dark"
 content_margin_left = 14.0
 content_margin_top = 8.0
 content_margin_right = 14.0
 content_margin_bottom = 8.0
 
 [sub_resource type="StyleBox" id="b_off"]
-script = ExtResource("2")
+script = ExtResource("4")
 fill = "button"
-raised = true
 strength = 0.45
 content_margin_left = 14.0
 content_margin_top = 8.0
@@ -119,7 +124,7 @@ content_margin_right = 14.0
 content_margin_bottom = 8.0
 
 [sub_resource type="StyleBox" id="go"]
-script = ExtResource("2")
+script = ExtResource("4")
 fill = "accent"
 raised = true
 content_margin_left = 14.0
@@ -128,7 +133,7 @@ content_margin_right = 14.0
 content_margin_bottom = 8.0
 
 [sub_resource type="StyleBox" id="go_hover"]
-script = ExtResource("2")
+script = ExtResource("4")
 fill = "bright"
 raised = true
 content_margin_left = 14.0
@@ -137,26 +142,24 @@ content_margin_right = 14.0
 content_margin_bottom = 8.0
 
 [sub_resource type="StyleBox" id="go_down"]
-script = ExtResource("2")
-fill = "bright"
-pressed = true
+script = ExtResource("4")
+fill = "deep"
 content_margin_left = 14.0
 content_margin_top = 8.0
 content_margin_right = 14.0
 content_margin_bottom = 8.0
 
 [sub_resource type="StyleBox" id="go_off"]
-script = ExtResource("2")
+script = ExtResource("4")
 fill = "accent"
-raised = true
-strength = 0.45
+strength = 0.4
 content_margin_left = 14.0
 content_margin_top = 8.0
 content_margin_right = 14.0
 content_margin_bottom = 8.0
 
 [sub_resource type="StyleBox" id="red"]
-script = ExtResource("2")
+script = ExtResource("4")
 fill = "red"
 raised = true
 content_margin_left = 14.0
@@ -165,7 +168,7 @@ content_margin_right = 14.0
 content_margin_bottom = 8.0
 
 [sub_resource type="StyleBox" id="red_hover"]
-script = ExtResource("2")
+script = ExtResource("4")
 fill = "red hover"
 raised = true
 content_margin_left = 14.0
@@ -174,16 +177,15 @@ content_margin_right = 14.0
 content_margin_bottom = 8.0
 
 [sub_resource type="StyleBox" id="red_down"]
-script = ExtResource("2")
-fill = "red hover"
-pressed = true
+script = ExtResource("4")
+fill = "red dark"
 content_margin_left = 14.0
 content_margin_top = 8.0
 content_margin_right = 14.0
 content_margin_bottom = 8.0
 
 [sub_resource type="StyleBox" id="sw_on"]
-script = ExtResource("2")
+script = ExtResource("4")
 fill = "button"
 raised = true
 underline = "accent"
@@ -193,49 +195,50 @@ content_margin_right = 14.0
 content_margin_bottom = 8.0
 
 [sub_resource type="StyleBox" id="sw_off"]
-script = ExtResource("2")
+script = ExtResource("4")
 frame = "button"
-frame_width = 2.0
 content_margin_left = 14.0
 content_margin_top = 8.0
 content_margin_right = 14.0
 content_margin_bottom = 8.0
 
 [sub_resource type="StyleBox" id="card"]
-script = ExtResource("2")
+script = ExtResource("4")
 fill = "dark"
+strength = 0.8
 content_margin_left = 8.0
 content_margin_top = 6.0
 content_margin_right = 8.0
 content_margin_bottom = 6.0
 
 [sub_resource type="StyleBox" id="card_hover"]
-script = ExtResource("2")
-fill = "panel"
+script = ExtResource("4")
+fill = "button"
+strength = 0.6
 content_margin_left = 8.0
 content_margin_top = 6.0
 content_margin_right = 8.0
 content_margin_bottom = 6.0
 
 [sub_resource type="StyleBox" id="card_on"]
-script = ExtResource("2")
+script = ExtResource("4")
 fill = "button"
 frame = "accent"
-frame_width = 2.0
+frame_width = 2
 content_margin_left = 8.0
 content_margin_top = 6.0
 content_margin_right = 8.0
 content_margin_bottom = 6.0
 
 [sub_resource type="StyleBox" id="tool"]
-script = ExtResource("2")
+script = ExtResource("4")
 content_margin_left = 2.0
 content_margin_top = 4.0
 content_margin_right = 2.0
 content_margin_bottom = 5.0
 
 [sub_resource type="StyleBox" id="tool_hover"]
-script = ExtResource("2")
+script = ExtResource("4")
 fill = "button"
 content_margin_left = 2.0
 content_margin_top = 4.0
@@ -243,7 +246,7 @@ content_margin_right = 2.0
 content_margin_bottom = 5.0
 
 [sub_resource type="StyleBox" id="tool_on"]
-script = ExtResource("2")
+script = ExtResource("4")
 fill = "accent"
 raised = true
 content_margin_left = 2.0
@@ -252,49 +255,53 @@ content_margin_right = 2.0
 content_margin_bottom = 5.0
 
 [sub_resource type="StyleBox" id="focus"]
-script = ExtResource("2")
+script = ExtResource("4")
 frame = "accent"
+frame_width = 2
 content_margin_left = 0.0
 content_margin_top = 0.0
 content_margin_right = 0.0
 content_margin_bottom = 0.0
 
 [sub_resource type="StyleBox" id="field"]
-script = ExtResource("2")
+script = ExtResource("4")
 fill = "dark"
 frame = "button"
-frame_width = 2.0
 content_margin_left = 8.0
 content_margin_top = 8.0
 content_margin_right = 8.0
 content_margin_bottom = 8.0
 
 [sub_resource type="StyleBox" id="bar"]
-script = ExtResource("2")
+script = ExtResource("4")
 fill = "black"
+radius = 4
+strength = 0.7
 content_margin_left = 0.0
 content_margin_top = 0.0
 content_margin_right = 0.0
 content_margin_bottom = 0.0
 
 [sub_resource type="StyleBox" id="bar_fill"]
-script = ExtResource("2")
+script = ExtResource("4")
 fill = "accent"
+radius = 4
 content_margin_left = 0.0
 content_margin_top = 0.0
 content_margin_right = 0.0
 content_margin_bottom = 0.0
 
 [sub_resource type="StyleBox" id="grab"]
-script = ExtResource("2")
+script = ExtResource("4")
 fill = "frame"
+radius = 3
 content_margin_left = 3.0
 content_margin_top = 3.0
 content_margin_right = 3.0
 content_margin_bottom = 3.0
 
 [sub_resource type="StyleBox" id="groove"]
-script = ExtResource("2")
+script = ExtResource("4")
 content_margin_left = 3.0
 content_margin_top = 0.0
 content_margin_right = 3.0
@@ -303,21 +310,24 @@ content_margin_bottom = 0.0
 [resource]
 Accent/base_type = &"Label"
 Accent/colors/font_color = Color(0.8902, 0.6902, 0.1725, 1)
-Accent/constants/line_spacing = -2
-Accent/font_sizes/font_size = 17
+Accent/constants/line_spacing = -3
+Accent/font_sizes/font_size = 14
 AccentBold/base_type = &"Label"
 AccentBold/colors/font_color = Color(0.8902, 0.6902, 0.1725, 1)
-AccentBold/constants/line_spacing = -2
-AccentBold/font_sizes/font_size = 18
+AccentBold/constants/line_spacing = -3
+AccentBold/font_sizes/font_size = 15
+AccentBold/fonts/font = ExtResource("2")
 Bold/base_type = &"Label"
 Bold/colors/font_color = Color(0.9137, 0.8902, 0.8235, 1)
-Bold/constants/line_spacing = -2
-Bold/font_sizes/font_size = 19
+Bold/constants/line_spacing = -3
+Bold/font_sizes/font_size = 16
+Bold/fonts/font = ExtResource("2")
 BoxContainer/constants/separation = 5
 Brand/base_type = &"Label"
 Brand/colors/font_color = Color(0.702, 0.6784, 0.6078, 1)
-Brand/constants/line_spacing = -2
-Brand/font_sizes/font_size = 23
+Brand/constants/line_spacing = -3
+Brand/font_sizes/font_size = 19
+Brand/fonts/font = ExtResource("3")
 Button/colors/font_color = Color(0.9137, 0.8902, 0.8235, 1)
 Button/colors/font_disabled_color = Color(0.9137, 0.8902, 0.8235, 0.45)
 Button/colors/font_focus_color = Color(0.9137, 0.8902, 0.8235, 1)
@@ -345,22 +355,24 @@ CardButton/styles/normal = SubResource("card")
 CardButton/styles/pressed = SubResource("card_on")
 CardName/base_type = &"Label"
 CardName/colors/font_color = Color(0.9137, 0.8902, 0.8235, 1)
-CardName/constants/line_spacing = -2
-CardName/font_sizes/font_size = 17
+CardName/constants/line_spacing = -3
+CardName/font_sizes/font_size = 14
+CardName/fonts/font = ExtResource("2")
 CardNote/base_type = &"Label"
 CardNote/colors/font_color = Color(0.702, 0.6784, 0.6078, 1)
-CardNote/constants/line_spacing = -2
-CardNote/font_sizes/font_size = 15
+CardNote/constants/line_spacing = -3
+CardNote/font_sizes/font_size = 13
 CardNoteFar/base_type = &"Label"
 CardNoteFar/colors/font_color = Color(0.8902, 0.6902, 0.1725, 1)
-CardNoteFar/constants/line_spacing = -2
-CardNoteFar/font_sizes/font_size = 15
+CardNoteFar/constants/line_spacing = -3
+CardNoteFar/font_sizes/font_size = 13
 Coupon/base_type = &"PanelContainer"
 Coupon/styles/panel = SubResource("coupon")
 CouponTitle/base_type = &"Label"
 CouponTitle/colors/font_color = Color(0.07059, 0.07451, 0.07059, 1)
-CouponTitle/constants/line_spacing = -2
-CouponTitle/font_sizes/font_size = 32
+CouponTitle/constants/line_spacing = -3
+CouponTitle/font_sizes/font_size = 26
+CouponTitle/fonts/font = ExtResource("3")
 GoButton/base_type = &"Button"
 GoButton/colors/font_color = Color(0.07059, 0.07451, 0.07059, 1)
 GoButton/colors/font_disabled_color = Color(0.07059, 0.07451, 0.07059, 0.8)
@@ -368,6 +380,7 @@ GoButton/colors/font_focus_color = Color(0.07059, 0.07451, 0.07059, 1)
 GoButton/colors/font_hover_color = Color(0.07059, 0.07451, 0.07059, 1)
 GoButton/colors/font_hover_pressed_color = Color(0.07059, 0.07451, 0.07059, 1)
 GoButton/colors/font_pressed_color = Color(0.07059, 0.07451, 0.07059, 1)
+GoButton/fonts/font = ExtResource("2")
 GoButton/styles/disabled = SubResource("go_off")
 GoButton/styles/focus = SubResource("focus")
 GoButton/styles/hover = SubResource("go_hover")
@@ -381,33 +394,38 @@ HScrollBar/styles/grabber_pressed = SubResource("grab")
 HScrollBar/styles/scroll = SubResource("groove")
 Heading/base_type = &"Label"
 Heading/colors/font_color = Color(0.9137, 0.8902, 0.8235, 1)
-Heading/constants/line_spacing = -2
-Heading/font_sizes/font_size = 22
+Heading/constants/line_spacing = -3
+Heading/font_sizes/font_size = 18
+Heading/fonts/font = ExtResource("3")
 Huge/base_type = &"Label"
 Huge/colors/font_color = Color(0.8902, 0.6902, 0.1725, 1)
-Huge/constants/line_spacing = -2
-Huge/font_sizes/font_size = 54
+Huge/constants/line_spacing = -3
+Huge/font_sizes/font_size = 44
+Huge/fonts/font = ExtResource("3")
 Label/colors/font_color = Color(0.9137, 0.8902, 0.8235, 1)
-Label/constants/line_spacing = -2
-Label/font_sizes/font_size = 19
+Label/constants/line_spacing = -3
+Label/font_sizes/font_size = 16
 Money/base_type = &"Label"
 Money/colors/font_color = Color(0.8902, 0.6902, 0.1725, 1)
-Money/constants/line_spacing = -2
-Money/font_sizes/font_size = 32
+Money/constants/line_spacing = -3
+Money/font_sizes/font_size = 26
+Money/fonts/font = ExtResource("3")
 Name/base_type = &"Label"
 Name/colors/font_color = Color(0.9137, 0.8902, 0.8235, 1)
-Name/constants/line_spacing = -2
-Name/font_sizes/font_size = 21
+Name/constants/line_spacing = -3
+Name/font_sizes/font_size = 17
+Name/fonts/font = ExtResource("3")
 Notice/base_type = &"PanelContainer"
 Notice/styles/panel = SubResource("notice")
 NoticeText/base_type = &"Label"
 NoticeText/colors/font_color = Color(0.07059, 0.07451, 0.07059, 1)
-NoticeText/constants/line_spacing = -2
-NoticeText/font_sizes/font_size = 18
+NoticeText/constants/line_spacing = -3
+NoticeText/font_sizes/font_size = 15
 NoticeTitle/base_type = &"Label"
 NoticeTitle/colors/font_color = Color(0.07059, 0.07451, 0.07059, 1)
-NoticeTitle/constants/line_spacing = -2
-NoticeTitle/font_sizes/font_size = 27
+NoticeTitle/constants/line_spacing = -3
+NoticeTitle/font_sizes/font_size = 22
+NoticeTitle/fonts/font = ExtResource("3")
 PanelContainer/styles/panel = SubResource("panel")
 ProgressBar/styles/background = SubResource("bar")
 ProgressBar/styles/fill = SubResource("bar_fill")
@@ -418,6 +436,7 @@ RedButton/colors/font_focus_color = Color(1, 1, 1, 1)
 RedButton/colors/font_hover_color = Color(1, 1, 1, 1)
 RedButton/colors/font_hover_pressed_color = Color(1, 1, 1, 1)
 RedButton/colors/font_pressed_color = Color(1, 1, 1, 1)
+RedButton/fonts/font = ExtResource("2")
 RedButton/styles/disabled = SubResource("b_off")
 RedButton/styles/focus = SubResource("focus")
 RedButton/styles/hover = SubResource("red_hover")
@@ -432,12 +451,12 @@ SnugPanel/base_type = &"PanelContainer"
 SnugPanel/styles/panel = SubResource("snug")
 Soft/base_type = &"Label"
 Soft/colors/font_color = Color(0.702, 0.6784, 0.6078, 1)
-Soft/constants/line_spacing = -2
-Soft/font_sizes/font_size = 17
+Soft/constants/line_spacing = -3
+Soft/font_sizes/font_size = 14
 SoftBig/base_type = &"Label"
 SoftBig/colors/font_color = Color(0.702, 0.6784, 0.6078, 1)
-SoftBig/constants/line_spacing = -2
-SoftBig/font_sizes/font_size = 18
+SoftBig/constants/line_spacing = -3
+SoftBig/font_sizes/font_size = 15
 SwitchButton/base_type = &"Button"
 SwitchButton/colors/font_color = Color(0.702, 0.6784, 0.6078, 1)
 SwitchButton/colors/font_disabled_color = Color(0.702, 0.6784, 0.6078, 0.8)
@@ -465,13 +484,14 @@ TabButton/styles/hover_pressed = SubResource("go")
 TabButton/styles/normal = SubResource("b")
 TabButton/styles/pressed = SubResource("go")
 TextEdit/colors/font_color = Color(0.9137, 0.8902, 0.8235, 1)
-TextEdit/font_sizes/font_size = 17
+TextEdit/font_sizes/font_size = 14
 TextEdit/styles/focus = SubResource("focus")
 TextEdit/styles/normal = SubResource("field")
 Title/base_type = &"Label"
 Title/colors/font_color = Color(0.9137, 0.8902, 0.8235, 1)
-Title/constants/line_spacing = -2
-Title/font_sizes/font_size = 30
+Title/constants/line_spacing = -3
+Title/font_sizes/font_size = 24
+Title/fonts/font = ExtResource("3")
 ToolButton/base_type = &"Button"
 ToolButton/colors/font_color = Color(0.9137, 0.8902, 0.8235, 1)
 ToolButton/colors/font_disabled_color = Color(0.9137, 0.8902, 0.8235, 0.45)
@@ -487,24 +507,25 @@ ToolButton/styles/normal = SubResource("tool")
 ToolButton/styles/pressed = SubResource("tool_on")
 ToolName/base_type = &"Label"
 ToolName/colors/font_color = Color(0.9137, 0.8902, 0.8235, 1)
-ToolName/constants/line_spacing = -2
-ToolName/font_sizes/font_size = 15
+ToolName/constants/line_spacing = -3
+ToolName/font_sizes/font_size = 13
 ToolNameOn/base_type = &"Label"
 ToolNameOn/colors/font_color = Color(0.07059, 0.07451, 0.07059, 1)
-ToolNameOn/constants/line_spacing = -2
-ToolNameOn/font_sizes/font_size = 15
+ToolNameOn/constants/line_spacing = -3
+ToolNameOn/font_sizes/font_size = 13
+ToolNameOn/fonts/font = ExtResource("2")
 ToolPrice/base_type = &"Label"
 ToolPrice/colors/font_color = Color(0.702, 0.6784, 0.6078, 1)
-ToolPrice/constants/line_spacing = -2
-ToolPrice/font_sizes/font_size = 15
+ToolPrice/constants/line_spacing = -3
+ToolPrice/font_sizes/font_size = 13
 ToolPriceHigh/base_type = &"Label"
 ToolPriceHigh/colors/font_color = Color(0.949, 0.4392, 0.3098, 1)
-ToolPriceHigh/constants/line_spacing = -2
-ToolPriceHigh/font_sizes/font_size = 15
+ToolPriceHigh/constants/line_spacing = -3
+ToolPriceHigh/font_sizes/font_size = 13
 ToolPriceOn/base_type = &"Label"
 ToolPriceOn/colors/font_color = Color(0.07059, 0.07451, 0.07059, 1)
-ToolPriceOn/constants/line_spacing = -2
-ToolPriceOn/font_sizes/font_size = 15
+ToolPriceOn/constants/line_spacing = -3
+ToolPriceOn/font_sizes/font_size = 13
 TopBar/base_type = &"PanelContainer"
 TopBar/styles/panel = SubResource("topbar")
 TrayPanel/base_type = &"PanelContainer"
@@ -518,4 +539,4 @@ WideToolButton/base_type = &"ToolButton"
 WideToolButton/styles/hover = SubResource("b_hover")
 WideToolButton/styles/normal = SubResource("b")
 default_font = ExtResource("1")
-default_font_size = 19
+default_font_size = 16

@@ -19,6 +19,7 @@ static func of(role: String) -> Color:
 		"frame": return frame
 		"accent": return accent
 		"bright": return accent.lerp(Color.WHITE, 0.15)
+		"deep": return accent.lerp(Color.BLACK, 0.15)
 		"red": return Color("b3261a")
 		"red hover": return Color("cc3325")
 		"red dark": return Color("6b130b")

@@ -75,7 +75,7 @@ func _ready() -> void:
 func dress() -> void:
 	for tab: Button in find_children("*", "Button", true, false):
 		if tab.has_node("Badge"):
-			tab.get_node("Badge").color = Palette.accent
+			tab.get_node("Badge").modulate = Palette.accent
 	%Divider.color = Palette.button
 	for c: CanvasItem in root.find_children("*", "Control", true, false):
 		c.queue_redraw()
@@ -194,11 +194,11 @@ func open_tab(tab: String) -> void:
 		b.set_pressed_no_signal(b.name == tab)
 
 
-## A small square on a tab that has something you can buy.
+## A small dot on a tab that has something you can buy.
 func _add_badge(tab: Button) -> void:
-	var badge := ColorRect.new()
+	var badge := Ui.picture(Art.DOT, 12)
 	badge.name = "Badge"
-	badge.color = Palette.accent
+	badge.modulate = Palette.accent
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tab.add_child(badge)
 	badge.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)

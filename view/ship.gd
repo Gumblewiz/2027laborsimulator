@@ -3,9 +3,10 @@ extends Node2D
 
 const CREAM := Color("e9e3d2")
 const DARK := Color("121312")
+const STENCIL := preload("res://fonts/SairaStencilOne-Regular.ttf")
+const TEXT := preload("res://fonts/saira_medium.tres")
 const MIDDLE := Vector2(58.5, 58.5)
 const FRAMES := 96                   ## In every ship sheet, 12 across, for a loop of LOOP seconds.
-const FRAME := 108
 const LOOP := 11.31
 
 @onready var world: World = World.current
@@ -17,9 +18,11 @@ func _process(_delta: float) -> void:
 
 func _draw() -> void:
 	_draw_land()
-	var i := int(Time.get_ticks_msec() / 1000.0 / LOOP * FRAMES) % FRAMES
-	@warning_ignore("integer_division")
-	Pixels.put(self, Art.ship(Game.planet_id), 56.25, 56.25, Rect2(i % 12 * FRAME, i / 12 * FRAME, FRAME, FRAME))
+	# Each frame fades into the next, so the ship moves smoothly.
+	var now := fmod(Time.get_ticks_msec() / 1000.0 / LOOP * FRAMES, FRAMES)
+	var box := Rect2(MIDDLE - Vector2(2.25, 2.25), Vector2(4.5, 4.5))
+	Art.draw_ship(self, box, int(now))
+	Art.draw_ship(self, box, (int(now) + 1) % FRAMES, Color(1, 1, 1, fmod(now, 1)))
 	_draw_searchlight()
 
 
@@ -54,14 +57,10 @@ func _draw_land() -> void:
 
 
 func _draw_fence(from: Vector2, flat: bool) -> void:
-	const PX := 1 / Pixels.TILE
-	var size := Vector2(Data.SECTOR, 0.25) if flat else Vector2(0.25, Data.SECTOR)
-	draw_rect(Rect2(from - (Vector2(0, 0.125) if flat else Vector2(0.125, 0)), size), DARK)
-	for i in Data.SECTOR:
-		if flat:
-			Pixels.dab(self, from.x + i, from.y - PX, 12, 2, Palette.accent)
-		else:
-			Pixels.dab(self, from.x - PX, from.y + i, 2, 12, Palette.accent)
+	var to := from + (Vector2(Data.SECTOR, 0) if flat else Vector2(0, Data.SECTOR))
+	draw_line(from, to, Color(0, 0, 0, 0.3), 0.34, true)
+	draw_line(from, to, DARK, 0.2, true)
+	draw_dashed_line(from, to, Palette.accent, 0.09, 0.5, true, true)
 
 
 func _draw_sign(sector: int) -> void:
@@ -70,23 +69,28 @@ func _draw_sign(sector: int) -> void:
 	var price := Game.land_price()
 	var can := Game.credits >= price
 	var picked := sector == world.land
-	var t := (3 if picked else 2) / Pixels.TILE
-	var box := Rect2(at - Vector2(2.25, 1.25), Vector2(4.5, 2.5))
-	var color := CREAM if picked else Palette.accent if can else Color("77756a")
-	draw_rect(Rect2(box.position - Vector2(0, t), box.size + Vector2(0, 2 * t)), color)
-	draw_rect(Rect2(box.position - Vector2(t, 0), box.size + Vector2(2 * t, 0)), color)
-	draw_rect(box, DARK)
-	Pixels.write(self, Data.short_number(price), at + Vector2(0, -0.15), Palette.accent if can else Color("b3ad9b"))
-	Pixels.write(self, "Buy land", at + Vector2(0, 0.88), CREAM)
+	var plate := StyleBoxFlat.new()
+	plate.bg_color = Color(DARK, 0.88)
+	plate.border_color = CREAM if picked else Palette.accent if can else Color("77756a")
+	plate.set_border_width_all(4 if picked else 2)
+	plate.set_corner_radius_all(roundi(world.zoom * 0.22))
+	draw_set_transform(at, 0, Vector2.ONE / world.zoom)
+	draw_style_box(plate, Rect2(Vector2(-2.3, -1.15) * world.zoom, Vector2(4.6, 2.3) * world.zoom))
+	draw_set_transform(Vector2.ZERO)
+	Art.write(self, STENCIL, Data.short_number(price), at + Vector2(0, 0.05), 1, Palette.accent if can else Color("b3ad9b"), world.zoom)
+	Art.write(self, TEXT, "Buy land", at + Vector2(0, 0.82), 0.62, CREAM, world.zoom)
 
 
+## Two beams, brightest along the middle, that fade out to the sides and with distance.
 func _draw_searchlight() -> void:
 	const REACH := 10.0
-	var warm := Color(1, 0.84, 0.59, 0.26)
+	const HALF := 0.2
+	var warm := Color(1, 0.86, 0.62, 0.34)
+	var none := Color(warm, 0)
 	for turn: float in [0.0, PI]:
 		var a := Game.factory.time * 0.35 + turn
-		var l := Vector2.from_angle(a - 0.17)
-		var r := Vector2.from_angle(a + 0.17)
-		var none := Color(warm, 0)
-		draw_polygon([MIDDLE, MIDDLE + l * 1.5, MIDDLE + r * 1.5], [warm, warm, warm])
-		draw_polygon([MIDDLE + l * 1.5, MIDDLE + l * REACH, MIDDLE + r * REACH, MIDDLE + r * 1.5], [warm, none, none, warm])
+		var middle := Vector2.from_angle(a)
+		for side: float in [-HALF, HALF]:
+			var edge := Vector2.from_angle(a + side)
+			draw_polygon([MIDDLE, MIDDLE + middle * 1.5, MIDDLE + edge * 1.5], [warm, warm, none])
+			draw_polygon([MIDDLE + middle * 1.5, MIDDLE + middle * REACH, MIDDLE + edge * REACH, MIDDLE + edge * 1.5], [warm, none, none, none])

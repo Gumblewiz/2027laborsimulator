@@ -8,11 +8,10 @@ func _ready() -> void:
 
 func _draw() -> void:
 	var map := Game.map
-	var rocks := Art.rocks(map.planet)
 	for i in map.terrain.size():
 		var t := map.terrain[i]
 		if t == "r" or t == "x":
 			var x := i % Data.SIZE
 			@warning_ignore("integer_division")
 			var y := i / Data.SIZE
-			Pixels.put(self, rocks, x - 0.2, y - 0.45, Art.rock_part(t, x, y))
+			Art.draw_rock(self, t, x, y)

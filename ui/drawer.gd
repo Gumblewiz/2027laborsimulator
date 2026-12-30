@@ -109,9 +109,9 @@ func _upgrades() -> void:
 
 func _licence_picture(key: String) -> Texture2D:
 	if key in ["r", "b", "y", "w"]:
-		return Art.shape_icon("*" + key)
+		return Art.shape("*" + key)
 	if key.length() == 1:
-		return Art.shape_icon(Shapes.whole(key + "u"))
+		return Art.shape(Shapes.whole(key + "u"))
 	if key == "pont":
 		return Art.tool_icon("pontoon")
 	for type in Data.MACHINES.size():
@@ -180,9 +180,9 @@ func _planets() -> void:
 		var ores := HBoxContainer.new()
 		ores.add_theme_constant_override("separation", 3)
 		for k in p.shapes:
-			ores.add_child(Ui.picture(Art.shape_icon(Shapes.whole(k + "u")), 22))
+			ores.add_child(Ui.picture(Art.shape(Shapes.whole(k + "u")), 22))
 		for k in p.dyes:
-			ores.add_child(Ui.picture(Art.shape_icon("*" + k), 22))
+			ores.add_child(Ui.picture(Art.shape("*" + k), 22))
 		var state := Ui.label("", "Soft")
 		var go := Ui.button("", "GoButton", Game.travel.bind(id))
 		_add(Ui.row([Ui.picture(Art.planet_icon(id), 44),
@@ -238,7 +238,7 @@ func _coupon() -> void:
 	_text("Coupons do nothing. They cannot be spent, traded or upgraded. The council thanks you for asking.")
 	var b := _danger("Sacrifice everything for a coupon", "Yes, sacrifice everything", "RedButton", Game.sacrifice)
 	b.custom_minimum_size.y = 64
-	b.add_theme_font_size_override("font_size", 23)
+	b.add_theme_font_size_override("font_size", 19)
 	_add(b)
 	var warning := _text("")
 	_live.append(func() -> void: warning.text = ("Last chance. This cannot be undone." if _armed else
@@ -339,5 +339,5 @@ func _catalogue() -> void:
 	for c: String in codes.slice(0, 60):
 		var price := Ui.label(Data.short_number(Shapes.value(c) * Game.pay_here()) + " each", "CardName", false)
 		price.size_flags_horizontal = Control.SIZE_SHRINK_END
-		_add(Ui.row([Ui.picture(Art.shape_icon(c), 44),
+		_add(Ui.row([Ui.picture(Art.shape(c), 44),
 			Ui.label("%s. %s sent" % [Data.sentence(Shapes.name_of(c)), Data.short_number(Game.shapes_sold[c])], "Soft"), price]))

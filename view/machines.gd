@@ -1,7 +1,7 @@
 extends Node2D
 ## Machines, their lamps and smoke, and the cables between lifts.
 
-const PX := 1 / Pixels.TILE
+const ITEM := 0.54
 const DARK := Color("121312")
 
 @onready var world: World = World.current
@@ -29,47 +29,40 @@ func _draw() -> void:
 
 
 func _draw_machine(m: Machine) -> void:
-	var box := Machine.bounds(m.type, m.x, m.y, m.dir)
-	var hop := PX if m.pulse > 0.4 else 0.0
-	Pixels.put(self, Art.machines(Game.planet_id), box.position.x, box.position.y - hop, Art.machine_part(m.type, m.dir))
+	Art.draw_machine(self, m.type, m.x, m.y, m.dir, 1 + m.pulse * (0.03 if m.covers_several() else 0.06))
 	if m.type == Data.EXTRACTOR:
-		Pixels.put(self, Art.shape(Game.map.deposits[PlanetMap.at(m.x, m.y)], Art.ON_MACHINE), m.x + 13 * PX, m.y + 13 * PX - hop)
+		draw_texture_rect(Art.shape(Game.map.deposits[PlanetMap.at(m.x, m.y)]), Rect2(m.x + 0.55, m.y + 0.53, 0.38, 0.38), false)
 	if Data.MACHINES[m.type].time > 0:  # Green: working. Red: nowhere to put the result, or pieces that do not fit.
 		var stuck := m.clash or (not m.ready.is_empty() and m.pulse <= 0)
 		var color := Color("ff3b22") if stuck else Color("8fdc6a") if m.is_working else Color("4b4b44")
-		Pixels.dab(self, m.x + 2 * PX, m.y + 2 * PX, 5, 5, DARK)
-		Pixels.dab(self, m.x + 3 * PX, m.y + 3 * PX, 3, 3, color)
+		var inset := 0.25 if Data.FACTIONS[Game.planet_id].style == "bloom" else 0.185  # Those are rounder.
+		var at := Vector2(m.x + inset, m.y + inset)
 		if stuck or m.is_working:
-			Pixels.dab(self, m.x + 3 * PX, m.y + 3 * PX, 1, 1, Color(1, 1, 1, 0.6))
+			Art.draw_dot(self, at.x, at.y, 0.19, Color(color, 0.16))
+			Art.draw_dot(self, at.x, at.y, 0.14, Color(color, 0.22))
+		Art.draw_dot(self, at.x, at.y, 0.095, DARK)
+		Art.draw_dot(self, at.x, at.y, 0.065, color)
+		if stuck or m.is_working:
+			Art.draw_dot(self, at.x - 0.018, at.y - 0.02, 0.022, Color(1, 1, 1, 0.75))
 
 
 func _draw_smoke(m: Machine) -> void:
 	var color := Color(Data.FACTIONS[Game.planet_id].smoke)
-	for k in 2:
-		var a := fmod(Game.factory.time * 0.45 + (m.x * 7 + m.y * 13) % 10 / 10.0 + k / 2.0, 1)
-		color.a = 0.36 if a < 0.4 else 0.24 if a < 0.7 else 0.12
-		Pixels.puff(self, m.x + 0.74 + a * 0.25, m.y + 0.1 - a * 0.75, roundi(3 + a * 8), color)
+	for k in 3:
+		var a := fmod(Game.factory.time * 0.45 + (m.x * 7 + m.y * 13) % 10 / 10.0 + k / 3.0, 1)
+		color.a = 0.3 * (1 - a) * minf(1, a * 6)
+		Art.draw_dot(self, m.x + 0.74 + a * 0.25, m.y + 0.1 - a * 0.8, 0.05 + a * 0.18, color)
 
 
 func _draw_cable(m: Machine) -> void:
-	const HALF := Art.ON_BELT / 2.0 / Pixels.TILE
-	var x := minf(m.x, m.lift_to.x) + 0.5
-	var y := minf(m.y, m.lift_to.y) + 0.29
-	var length := (m.lift_span + 1) * Pixels.TILE
-	var flat := m.dir % 2 == 0
-	_strip(x, y + 0.4, 0 if flat else -1, length, 2, flat, Color(0, 0, 0, 0.47))
-	for side: int in [-4, 3]:
-		_strip(x, y, side - 1, length, 3, flat, DARK)
-		_strip(x, y, side, length, 1, flat, Color("b3ad9b"))
+	var from := Vector2(m.x + 0.5, m.y + 0.29)
+	var to := Vector2(m.lift_to.x + 0.5, m.lift_to.y + 0.29)
+	draw_line(from + Vector2(0, 0.4), to + Vector2(0, 0.4), Color(0, 0, 0, 0.35), 0.1, true)
+	for side: float in [-0.13, 0.13]:
+		var off := Vector2(Data.DY[m.dir], Data.DX[m.dir]) * side
+		draw_line(from + off, to + off, DARK, 0.07, true)
+		draw_line(from + off, to + off, Color("b3ad9b"), 0.025, true)
 	for item in m.cable:
-		Pixels.put(self, Art.shape(item.code, Art.ON_BELT),
-			m.x + 0.5 + Data.DX[m.dir] * (item.progress + 0.5) - HALF,
-			m.y + 0.4 + Data.DY[m.dir] * (item.progress + 0.5) - HALF)
-
-
-## A line of pixels, moved sideways by some.
-func _strip(x: float, y: float, side: int, length: float, width: int, flat: bool, color: Color) -> void:
-	if flat:
-		Pixels.dab(self, x, y + side * PX, length, width, color)
-	else:
-		Pixels.dab(self, x + side * PX, y, width, length, color)
+		draw_texture_rect(Art.shape(item.code), Rect2(
+			m.x + 0.5 + Data.DX[m.dir] * (item.progress + 0.5) - ITEM / 2,
+			m.y + 0.4 + Data.DY[m.dir] * (item.progress + 0.5) - ITEM / 2, ITEM, ITEM), false)

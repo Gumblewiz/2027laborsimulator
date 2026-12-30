@@ -109,6 +109,6 @@ func _show_recipe() -> void:
 		return
 	for s in Shapes.steps(picked.code):
 		%Recipe.add_child(Ui.row([
-			Ui.picture(Art.machine_icon(s.machine), 32), Ui.label(s.text, "Soft"), Ui.picture(Art.shape_icon(s.out), 32)]))
+			Ui.picture(Art.machine_icon(s.machine), 32), Ui.label(s.text, "Soft"), Ui.picture(Art.shape(s.out), 32)]))
 	%Recipe.add_child(Ui.row([Ui.label("One of each covers %d tiles, plus belts. You have %d open tiles." % [
 		Shapes.recipe_tiles(picked.code), Game.map.vacant(Game.factory.grid)], "Accent")]))
